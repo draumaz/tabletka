@@ -8,6 +8,14 @@ substances, see when you last took something and leave a note about how you felt
 Your journal and the built-in reference library work offline. There’s no account to set up, and
 the app doesn’t request internet access.
 
+<p align="center">
+  <img src="docs/images/tabletka.png" width="31%" alt="Tabletka home screen with the Log dose button">
+  <img src="docs/images/entry-time.png" width="31%" alt="Choosing 8:15 AM with the entry time picker">
+  <img src="docs/images/journal.png" width="31%" alt="The 8:15 entry in the journal with a caffeine estimate and session graph">
+</p>
+
+<p align="center"><sub>From the first tap to a saved entry. Screenshots use fictional data.</sub></p>
+
 > **Not medical advice.** The charts show estimates. The interaction checker can miss combinations.
 > Neither can tell you what’s safe for you to take.
 
