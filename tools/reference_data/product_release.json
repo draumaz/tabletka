@@ -1,0 +1,142 @@
+{
+  "_meta": "Extended-release formulation release profiles from FDA prescribing information (public domain).",
+  "profiles": [
+    {
+      "product": "Concerta",
+      "substance": "Methylphenidate",
+      "release_form": "XR",
+      "half_life_minutes": 210,
+      "inputs": [
+        {"fraction": 0.22, "lag_minutes": 0, "kind": "first_order", "param": 0.025},
+        {"fraction": 0.78, "lag_minutes": 60, "kind": "zero_order", "param": 600}
+      ],
+      "note": "OROS osmotic pump: ~22% immediate-release overcoat plus ascending 10 h extended release."
+    },
+    {
+      "product": "Adderall XR",
+      "substance": "Amphetamine",
+      "release_form": "XR",
+      "half_life_minutes": 660,
+      "inputs": [
+        {"fraction": 0.50, "lag_minutes": 0, "kind": "first_order", "param": 0.015},
+        {"fraction": 0.50, "lag_minutes": 240, "kind": "first_order", "param": 0.015}
+      ],
+      "note": "50% immediate-release beads + 50% delayed-release beads releasing around 4 h."
+    },
+    {
+      "product": "Ritalin LA",
+      "substance": "Methylphenidate",
+      "release_form": "XR",
+      "half_life_minutes": 210,
+      "inputs": [
+        {"fraction": 0.50, "lag_minutes": 0, "kind": "first_order", "param": 0.022},
+        {"fraction": 0.50, "lag_minutes": 240, "kind": "first_order", "param": 0.022}
+      ],
+      "note": "SODAS bimodal 50% IR / 50% delayed 4 h."
+    },
+    {
+      "product": "Focalin XR",
+      "substance": "Dexmethylphenidate",
+      "release_form": "XR",
+      "half_life_minutes": 180,
+      "inputs": [
+        {"fraction": 0.50, "lag_minutes": 0, "kind": "first_order", "param": 0.022},
+        {"fraction": 0.50, "lag_minutes": 240, "kind": "first_order", "param": 0.022}
+      ],
+      "note": "50% immediate-release / 50% delayed 4 h."
+    },
+    {
+      "product": "Vyvanse",
+      "substance": "Lisdexamfetamine",
+      "release_form": "XR",
+      "half_life_minutes": 660,
+      "inputs": [
+        {"fraction": 1.0, "lag_minutes": 45, "kind": "zero_order", "param": 270}
+      ],
+      "note": "Prodrug enzymatically cleaved to dextroamphetamine in red blood cells."
+    },
+    {
+      "product": "Bupropion XL",
+      "substance": "Bupropion",
+      "release_form": "XR",
+      "half_life_minutes": 1260,
+      "inputs": [
+        {"fraction": 1.0, "lag_minutes": 30, "kind": "zero_order", "param": 720}
+      ],
+      "note": "24-hour extended-release tablet; Tmax ~5 h."
+    },
+    {
+      "product": "Bupropion SR",
+      "substance": "Bupropion",
+      "release_form": "XR",
+      "half_life_minutes": 1260,
+      "inputs": [
+        {"fraction": 1.0, "lag_minutes": 15, "kind": "zero_order", "param": 360}
+      ],
+      "note": "12-hour sustained-release tablet; Tmax ~3 h."
+    },
+    {
+      "product": "Venlafaxine XR",
+      "substance": "Venlafaxine",
+      "release_form": "XR",
+      "half_life_minutes": 300,
+      "inputs": [
+        {"fraction": 1.0, "lag_minutes": 30, "kind": "zero_order", "param": 600}
+      ],
+      "note": "Extended-release spheroids; Tmax ~5.5 h."
+    },
+    {
+      "product": "Quetiapine XR",
+      "substance": "Quetiapine",
+      "release_form": "XR",
+      "half_life_minutes": 420,
+      "inputs": [
+        {"fraction": 1.0, "lag_minutes": 30, "kind": "zero_order", "param": 480}
+      ],
+      "note": "Extended-release matrix; Tmax ~6 h."
+    },
+    {
+      "product": "Zolpidem CR",
+      "substance": "Zolpidem",
+      "release_form": "XR",
+      "half_life_minutes": 168,
+      "inputs": [
+        {"fraction": 0.60, "lag_minutes": 0, "kind": "first_order", "param": 0.030},
+        {"fraction": 0.40, "lag_minutes": 120, "kind": "zero_order", "param": 180}
+      ],
+      "note": "Dual-layer tablet for sleep onset and maintenance."
+    },
+    {
+      "product": "Morphine ER",
+      "substance": "Morphine",
+      "release_form": "XR",
+      "half_life_minutes": 180,
+      "inputs": [
+        {"fraction": 1.0, "lag_minutes": 15, "kind": "zero_order", "param": 600}
+      ],
+      "note": "12-hour extended-release matrix."
+    },
+    {
+      "product": "OxyContin ER",
+      "substance": "Oxycodone",
+      "release_form": "XR",
+      "half_life_minutes": 270,
+      "inputs": [
+        {"fraction": 0.38, "lag_minutes": 0, "kind": "first_order", "param": 0.025},
+        {"fraction": 0.62, "lag_minutes": 60, "kind": "zero_order", "param": 540}
+      ],
+      "note": "Biphasic 12-hour release profile."
+    },
+    {
+      "product": "Melatonin ER",
+      "substance": "Melatonin",
+      "release_form": "XR",
+      "half_life_minutes": 45,
+      "inputs": [
+        {"fraction": 0.30, "lag_minutes": 0, "kind": "first_order", "param": 0.035},
+        {"fraction": 0.70, "lag_minutes": 45, "kind": "zero_order", "param": 360}
+      ],
+      "note": "Prolonged-release tablet supporting overnight sleep continuity."
+    }
+  ]
+}

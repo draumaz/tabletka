@@ -1,0 +1,18 @@
+{
+  "_meta": "CDC Clinical Practice Guideline for Prescribing Opioids for Pain (2022) oral MME conversion table (public domain).",
+  "entries": [
+    {"name": "Codeine", "mme_per_mg": 0.15, "convertibility": "linear", "note": "Prodrug activated by CYP2D6; analgesic response varies with genotype."},
+    {"name": "Hydrocodone", "mme_per_mg": 1.0, "convertibility": "linear", "note": "Oral equianalgesic baseline 1:1 with morphine."},
+    {"name": "Hydromorphone", "mme_per_mg": 5.0, "convertibility": "linear", "note": "CDC 2022 guideline factor (previously 4.0 in older charts)."},
+    {"name": "Morphine", "mme_per_mg": 1.0, "convertibility": "linear", "note": "Reference compound (1 mg oral morphine = 1 MME)."},
+    {"name": "Oxycodone", "mme_per_mg": 1.5, "convertibility": "linear", "note": "Oral factor 1.5 mg morphine per 1 mg oxycodone."},
+    {"name": "Oxymorphone", "mme_per_mg": 3.0, "convertibility": "linear", "note": "High oral potency; avoid extrapolating from IV ratios."},
+    {"name": "Tapentadol", "mme_per_mg": 0.4, "convertibility": "linear", "note": "Dual MOR agonist and norepinephrine reuptake inhibitor."},
+    {"name": "Tramadol", "mme_per_mg": 0.2, "convertibility": "linear", "note": "Dual MOR/monoamine agent; lowers seizure threshold."},
+    {"name": "Meperidine", "mme_per_mg": 0.1, "convertibility": "linear", "note": "Rarely recommended due to neurotoxic normeperidine metabolite."},
+    {"name": "Levorphanol", "mme_per_mg": 11.0, "convertibility": "linear", "note": "Long half-life; monitor for delayed accumulation."},
+    {"name": "Methadone", "mme_per_mg": null, "convertibility": "nonlinear", "note": "Non-linear dose-dependent conversion with long, variable half-life (15-60 h). Never apply a flat linear factor."},
+    {"name": "Fentanyl", "mme_per_mg": null, "convertibility": "transdermal", "note": "Transdermal dosing is mcg/hr over 72 h, not oral mg. Separate unit space."},
+    {"name": "Buprenorphine", "mme_per_mg": null, "convertibility": "excluded", "note": "Partial mu-opioid agonist with respiratory ceiling effect; excluded from standard MME conversion."}
+  ]
+}

@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name" formatted="false">Tabletka</string>
+    <string name="journal">Journal</string>
+    <string name="tools">Tools</string>
+    <string name="insights">Insights</string>
+    <string name="library">Library</string>
+    <string name="settings">Settings</string>
+    <string name="search">Search</string>
+    <string name="log_dose">Log dose</string>
+    <string name="palette">Palette</string>
+    <string name="lilac">Lilac</string>
+    <string name="mint">Mint</string>
+    <string name="peach">Peach</string>
+    <string name="wallpaper">Wallpaper</string>
+    <string name="appearance">Appearance</string>
+    <string name="system">System</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="feedback">Feedback</string>
+    <string name="motion">Ambient motion</string>
+    <string name="motion_hint">Let decorative shapes spin while the screen is still.</string>
+    <string name="haptics">Haptic feedback</string>
+    <string name="haptics_hint">Feel taps and steps as you move between tabs.</string>
+    <string name="reset">Restore defaults</string>
+    <string name="restored">Default settings restored</string>
+    <string name="undo">Undo</string>
+    <string name="version">Version %1$s</string>
+    <string name="close">Close</string>
+    <string name="licenses">Credits and licenses</string>
+    <string name="credits">Google Sans Flex · Google Sans Project Authors\nFloating navigation and glass · Kestrel\nPharmacology data · PsychonautWiki (CC BY-SA 4.0), TripSit, openFDA / FDA GSRS, NCBI PubChem, Wikidata (CC0), Ashton Manual (2002), CDC 2022 MME</string>
+    <string name="medical_disclaimer">Not medical advice. Pharmacokinetic, tolerance, and interaction models are population estimates for personal record-keeping and reference.</string>
+</resources>

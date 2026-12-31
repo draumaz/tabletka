@@ -1,0 +1,520 @@
+package xyz.draumaz.tabletka.features.journal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
+import xyz.draumaz.tabletka.data.store.JournalState
+import xyz.draumaz.tabletka.design.*
+import xyz.draumaz.tabletka.domain.*
+import xyz.draumaz.tabletka.engine.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class JournalViewMode(val label: String) {
+    SESSIONS("Sessions"),
+    TIMELINE("Timeline"),
+    GROUPED("Grouped"),
+}
+
+@Composable
+fun JournalScreen(
+    state: JournalState,
+    categoryFor: (String) -> SubstanceCategory,
+    halfLifeFor: (String) -> Double?,
+    onOpenQuickLog: (String?) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSession: (String) -> Unit,
+    onOpenEntry: (String) -> Unit,
+    onOpenInteractions: () -> Unit,
+    onCheckOffMed: (DailyDoseItem, Int) -> Unit,
+    onOpenMyMeds: () -> Unit,
+) {
+    var mode by rememberSaveable { mutableStateOf(JournalViewMode.SESSIONS) }
+    var filterSubstance by rememberSaveable { mutableStateOf<String?>(null) }
+    var filterCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var filterTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+
+    val availableSubstances = remember(state.doses) { state.doses.map { it.substance }.distinct().sorted() }
+    val availableCategories = remember(state.doses) { state.doses.map { categoryFor(it.substance).displayName }.distinct().sorted() }
+    val availableTags = remember(state.doses) { state.doses.flatMap { it.tags }.distinct().sorted() }
+    val hasFilters = filterSubstance != null || filterCategory != null || filterTag != null
+
+    val filteredDoses = remember(state.doses, filterSubstance, filterCategory, filterTag) {
+        state.doses.filter { d ->
+            (filterSubstance == null || d.substance.equals(filterSubstance, true)) &&
+                (filterCategory == null || categoryFor(d.substance).displayName == filterCategory) &&
+                (filterTag == null || d.tags.any { it.equals(filterTag, true) })
+        }
+    }
+    val filteredSessions = remember(state.sessions, filterSubstance, filterCategory, filterTag) {
+        if (!hasFilters) state.sessions
+        else state.sessions.filter { s ->
+            s.doses.any { d ->
+                (filterSubstance == null || d.substance.equals(filterSubstance, true)) &&
+                    (filterCategory == null || categoryFor(d.substance).displayName == filterCategory) &&
+                    (filterTag == null || d.tags.any { it.equals(filterTag, true) })
+            }
+        }
+    }
+
+    val nowMs = remember(state.doses.size) { System.currentTimeMillis() }
+    val todayStart = remember(nowMs, state.profile.dayStartsAtHour) {
+        AdherenceEngine.journalDayStartMs(nowMs, state.profile.dayStartsAtHour)
+    }
+    val todayAdherence = remember(state.dailyItems, state.doses, todayStart) {
+        AdherenceEngine.summarizeDay(state.dailyItems, state.doses, todayStart, nowMs, state.profile.dayStartsAtHour)
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = NavClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "title") {
+                PageTitle(stringResource(R.string.journal)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconButton(
+                            onClick = { showFilterSheet = true },
+                            modifier = Modifier.size(48.dp).background(
+                                if (hasFilters) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                CircleShape,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.Rounded.FilterList,
+                                contentDescription = "Filter journal",
+                                tint = if (hasFilters) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenSearch,
+                            modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                        ) {
+                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.search))
+                        }
+                    }
+                }
+            }
+
+            if (hasFilters) {
+                item(key = "active_filters") {
+                    val chips = buildList<Pair<String, () -> Unit>> {
+                        filterSubstance?.let { add(it to { filterSubstance = null }) }
+                        filterCategory?.let { add(it to { filterCategory = null }) }
+                        filterTag?.let { add("#$it" to { filterTag = null }) }
+                    }
+                    FlowRowCompat(chips) { (label, clear) ->
+                        InputChip(
+                            selected = true,
+                            onClick = clear,
+                            label = { Text(label) },
+                            trailingIcon = { Icon(Icons.Rounded.Close, "Remove filter", Modifier.size(16.dp)) },
+                        )
+                    }
+                }
+            }
+
+            // Active interaction alert strip (if any)
+            if (state.activeInteractions.isNotEmpty()) {
+                item(key = "interactions_banner") {
+                    val worst = state.activeInteractions.first()
+                    val isSevere = worst.severity == InteractionSeverity.DANGEROUS
+                    val bg = if (isSevere) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer
+                    val fg = if (isSevere) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer
+                    Surface(
+                        Modifier.fillMaxWidth().clickable { onOpenInteractions() },
+                        shape = RoundedCornerShape(24.dp),
+                        color = bg,
+                        contentColor = fg,
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Rounded.Warning, null)
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${worst.severity.label}: ${worst.substanceA} + ${worst.substanceB}",
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                )
+                                Text(
+                                    if (state.activeInteractions.size > 1) "${worst.summary.take(75)}… (+${state.activeInteractions.size - 1} more)"
+                                    else worst.summary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Icon(Icons.Rounded.ChevronRight, null)
+                        }
+                    }
+                }
+            }
+
+            // Hero: Active Now or calm TabletkaArt CTA
+            item(key = "hero") {
+                if (state.activeNow.isEmpty()) {
+                    Hero(
+                        title = if (state.doses.isEmpty()) "Ready to log" else "All clear",
+                        action = stringResource(R.string.log_dose),
+                        icon = Icons.Rounded.Add,
+                        onClick = { onOpenQuickLog(null) },
+                    ) {
+                        TabletkaArt(stateKey = state.doses.size)
+                    }
+                } else {
+                    ActiveNowHeroCard(
+                        active = state.activeNow,
+                        categoryFor = categoryFor,
+                        onLogDose = { onOpenQuickLog(null) },
+                    )
+                }
+            }
+
+            // Today's My Meds card (hidden when empty)
+            if (todayAdherence.slots.isNotEmpty()) {
+                item(key = "mymeds") {
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Today's meds", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                                Text(
+                                    "${todayAdherence.takenCount}/${todayAdherence.dueCount}",
+                                    style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                TextButton(onClick = onOpenMyMeds) { Text("Manage") }
+                            }
+                            todayAdherence.slots.forEach { slot ->
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (slot.isTaken) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .clickable(enabled = !slot.isTaken) { onCheckOffMed(slot.item, slot.slotMinutes) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        if (slot.isTaken) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                        null,
+                                        tint = if (slot.isTaken) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(slot.item.substance, style = MaterialTheme.typography.titleSmallEmphasized)
+                                        Text(
+                                            "${slot.item.amount.doseFormatted()} ${slot.item.unit} · ${AdherenceEngine.formatMinutes(slot.slotMinutes)}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (!slot.isTaken) {
+                                        Text("Log", style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // View mode strip
+            item(key = "mode_strip") {
+                ChoiceStrip(JournalViewMode.entries, mode, { it.label }) { mode = it }
+            }
+
+            when (mode) {
+                JournalViewMode.SESSIONS -> {
+                    if (filteredSessions.isEmpty()) {
+                        item(key = "empty") {
+                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (hasFilters) "No matching sessions" else "No entries yet", style = MaterialTheme.typography.titleMediumEmphasized)
+                                    Text(
+                                        if (hasFilters) "Clear a filter chip to see more entries."
+                                        else "Tap Log dose to record your first entry. Everything stays privately on this device.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(filteredSessions, key = { _, s -> s.id }) { idx, session ->
+                            SessionRowCard(
+                                session = session,
+                                shape = groupShape(idx, filteredSessions.size),
+                                categoryFor = categoryFor,
+                                halfLifeFor = halfLifeFor,
+                                onClick = { onOpenSession(session.id) },
+                            )
+                        }
+                    }
+                }
+                JournalViewMode.TIMELINE -> {
+                    val recent = filteredDoses.take(40)
+                    if (recent.isEmpty()) {
+                        item(key = "empty_tl") {
+                            Text(if (hasFilters) "No matching entries on the timeline." else "Nothing on the timeline yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        itemsIndexed(recent, key = { _, d -> "tl_${d.id}" }) { idx, dose ->
+                            TimelineBubbleRow(dose, categoryFor(dose.substance), groupShape(idx, recent.size)) { onOpenEntry(dose.id) }
+                        }
+                    }
+                }
+                JournalViewMode.GROUPED -> {
+                    val grouped = filteredDoses.groupBy { it.substance }.entries.sortedByDescending { it.value.size }
+                    if (grouped.isEmpty()) {
+                        item(key = "empty_grp") {
+                            Text(if (hasFilters) "No matching groups." else "Log entries to see substance groups.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        itemsIndexed(grouped, key = { _, e -> "grp_${e.key}" }) { idx, (name, list) ->
+                            val latest = list.maxByOrNull { it.timestampMs }
+                            Surface(
+                                Modifier.fillMaxWidth().clickable { latest?.let { onOpenEntry(it.id) } },
+                                shape = groupShape(idx, grouped.size),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                OptionRow(
+                                    title = name,
+                                    detail = "${list.size} ${if (list.size == 1) "entry" else "entries"} · Last ${latest?.let { formatRelativeTime(it.timestampMs, nowMs) } ?: ""}",
+                                    leading = {
+                                        Box(Modifier.size(46.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))).copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                                            Box(Modifier.size(16.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))), CircleShape))
+                                        }
+                                    },
+                                    trailing = {
+                                        Text(
+                                            latest?.let { if (it.isUnknownDose) "?" else "${it.amount.doseFormatted()} ${it.unit}" }.orEmpty(),
+                                            style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "disclaimer") {
+                Text(
+                    stringResource(R.string.medical_disclaimer),
+                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        DetailSheet("Filter journal", { showFilterSheet = false }) {
+            if (availableSubstances.isEmpty()) {
+                Text("Log entries first to filter by substance, class, or tag.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text("Substance", style = MaterialTheme.typography.titleSmallEmphasized)
+                FlowRowCompat(availableSubstances.take(24)) { sub ->
+                    FilterChip(filterSubstance == sub, { filterSubstance = if (filterSubstance == sub) null else sub }, { Text(sub) })
+                }
+                Text("Class", style = MaterialTheme.typography.titleSmallEmphasized)
+                FlowRowCompat(availableCategories) { cat ->
+                    FilterChip(filterCategory == cat, { filterCategory = if (filterCategory == cat) null else cat }, { Text(cat) })
+                }
+                if (availableTags.isNotEmpty()) {
+                    Text("Tag", style = MaterialTheme.typography.titleSmallEmphasized)
+                    FlowRowCompat(availableTags.take(20)) { tag ->
+                        FilterChip(filterTag == tag, { filterTag = if (filterTag == tag) null else tag }, { Text("#$tag") })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hasFilters) {
+                        OutlinedButton({
+                            filterSubstance = null; filterCategory = null; filterTag = null
+                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+                            Text("Clear all")
+                        }
+                    }
+                    Button({ showFilterSheet = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+                        Text("Done")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveNowHeroCard(
+    active: List<ActiveSubstanceState>,
+    categoryFor: (String) -> SubstanceCategory,
+    onLogDose: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(40.dp),
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Active now", Modifier.weight(1f), style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(
+                    "${active.size} modeled",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            active.take(4).forEach { st ->
+                val dot = Color(SubstanceColorEngine.argbFor(st.substance, categoryFor(st.substance)))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(10.dp).background(dot, CircleShape))
+                        Text(st.substance, Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                        val bacSuffix = st.estimatedBac?.let { " · BAC %.3f".format(it) }.orEmpty()
+                        Text(
+                            "est. ${st.remainingAmount.doseFormatted()} ${st.unit}$bacSuffix",
+                            style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { st.fractionRemaining.toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                        color = colors.onPrimaryContainer,
+                        trackColor = colors.onPrimaryContainer.copy(alpha = 0.18f),
+                    )
+                }
+            }
+            Button(
+                onClick = onLogDose,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.buttonColors(colors.onPrimaryContainer, colors.primaryContainer),
+            ) {
+                Icon(Icons.Rounded.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.log_dose), style = MaterialTheme.typography.titleMediumEmphasized)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionRowCard(
+    session: Session,
+    shape: RoundedCornerShape,
+    categoryFor: (String) -> SubstanceCategory,
+    halfLifeFor: (String) -> Double?,
+    onClick: () -> Unit,
+) {
+    val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
+    val uniqueSubs = remember(session.doses) { session.doses.map { it.substance }.distinct() }
+    val series = remember(session.id, session.doses) {
+        val start = session.startDateMs
+        val end = maxOf(session.lastDoseDateMs + 4L * 3_600_000L, start + 6L * 3_600_000L)
+        session.doses.groupBy { it.substance }.entries.take(3).map { (sub, list) ->
+            val cat = categoryFor(sub)
+            val hl = halfLifeFor(sub) ?: 240.0
+            val dur = DurationProfile(total = DurationRange(hl * 1.8, hl * 2.4)).fillingMissingPhases(cat)
+            val shp = TimelineCurveEngine.shapeParams(dur, cat)
+            val inputs = list.map { d -> TimelineCurveEngine.DoseCurveInput(d.timestampMs, d.effectiveEndMs, 0.7, shp) }
+            val pts = TimelineCurveEngine.sampleCombinedCurve(inputs, start, end, steps = 40)
+            ChartSeries(sub, Color(SubstanceColorEngine.argbFor(sub, cat)), pts.map { it.timestampMs to it.value })
+        }
+    }
+
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (session.isMaintenance) {
+                    Icon(Icons.Rounded.Medication, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    session.title?.takeIf { it.isNotBlank() }
+                        ?: if (session.isMaintenance) "Medications" else dateFmt.format(Date(session.startDateMs)),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${session.doses.size} ${if (session.doses.size == 1) "dose" else "doses"}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                uniqueSubs.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!session.isMaintenance && series.isNotEmpty()) {
+                MultiCurveChart(
+                    series = series,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    showFill = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineBubbleRow(
+    dose: DoseEntry,
+    category: SubstanceCategory,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+) {
+    val timeFmt = remember { SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()) }
+    val col = Color(SubstanceColorEngine.argbFor(dose.substance, category))
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.width(78.dp), horizontalAlignment = Alignment.End) {
+                Text(timeFmt.format(Date(dose.timestampMs)), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box(Modifier.size(12.dp).background(col, CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text(dose.displayTitle, style = MaterialTheme.typography.titleSmallEmphasized)
+                val amt = if (dose.isUnknownDose) "Unknown amount" else formatDose(dose.amount, dose.unit, dose.isApproximate, dose.amountDeviation)
+                Text("$amt · ${dose.route.displayName}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+fun formatRelativeTime(timestampMs: Long, nowMs: Long): String {
+    val diffMin = ((nowMs - timestampMs) / 60_000L).coerceAtLeast(0L)
+    return when {
+        diffMin < 1 -> "just now"
+        diffMin < 60 -> "${diffMin}m ago"
+        diffMin < 1440 -> "${diffMin / 60}h ago"
+        else -> "${diffMin / 1440}d ago"
+    }
+}

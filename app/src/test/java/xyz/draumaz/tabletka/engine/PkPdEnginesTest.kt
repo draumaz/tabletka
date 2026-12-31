@@ -1,0 +1,82 @@
+package xyz.draumaz.tabletka.engine
+
+import org.junit.Assert.*
+import org.junit.Test
+import xyz.draumaz.tabletka.domain.EsterPkProfile
+import xyz.draumaz.tabletka.domain.ReleaseInput
+import xyz.draumaz.tabletka.domain.ReleaseProfile
+import xyz.draumaz.tabletka.domain.RouteOfAdministration
+import kotlin.math.abs
+
+class PkPdEnginesTest {
+    @Test fun batemanLhopitalAndEstimateKaRoundTrip() {
+        val ke = PkModel.eliminationRate(300.0)
+        // L'Hôpital limit at ka == ke
+        val lim = PkModel.concentration(100.0, ke, ke)
+        val near = PkModel.concentration(100.0, ke, ke + 1e-6)
+        assertEquals(lim, near, 1e-4)
+
+        val targetTmax = 60.0
+        val estKa = PkModel.estimateKa(targetTmax, ke)
+        assertEquals(targetTmax, PkModel.tmax(ke, estKa), 0.5)
+    }
+
+    @Test fun fractionInBodyIsMonotonicAndBounded() {
+        val ke = PkModel.eliminationRate(240.0)
+        var prev = 1.0
+        for (t in 0..1440 step 60) {
+            val f = PkModel.fractionInBody(t.toDouble(), ke)
+            assertTrue(f in 0.0..1.0)
+            assertTrue(f <= prev + 1e-9)
+            prev = f
+        }
+        assertTrue(prev < 0.03)
+    }
+
+    @Test fun zeroOrderAlcoholCourseSupportsSippingAndClearanceBand() {
+        val ka = PkModel.estimateKa(45.0, 0.003)
+        val vmax = PkModel.scaledVmaxMgPerMin(125.0, 70.0)
+        val course = PkModel.ZeroOrderCourse(
+            listOf(PkModel.ZeroOrderDose(0.0, 60.0, 28_000.0 * 0.85)),
+            ka, vmax,
+        )
+        val peak = course.inBodyMg(60.0)
+        assertTrue("Expected significant alcohol mass at 60m, got $peak", peak > 10_000.0)
+        val clear = course.clearanceTimeMin()
+        assertTrue(course.circulatingMg(clear + 5.0) < 5.0)
+        val (fast, med, slow) = PkModel.alcoholClearanceBand(
+            listOf(PkModel.ZeroOrderDose(0.0, 0.0, 28_000.0 * 0.85)), ka, vmax,
+        )
+        assertTrue("Expected fast ($fast) < med ($med) < slow ($slow)", fast < med && med < slow)
+    }
+
+    @Test fun depotEsterSuperpositionIncreasesOnRepeatDoses() {
+        val ev = EsterPkProfile("ev", "estradiol", "Estradiol Valerate", RouteOfAdministration.INTRAMUSCULAR, "pg/mL", "pmol/L", 3.671, 593.0, 0.238, 0.562, 4.92, 5, "test")
+        val single = PkModel.depotConcentration(5.0, 4.0, ev)
+        val multi = PkModel.depotCourseConcentration(
+            10 * 86_400_000L,
+            listOf(Triple(0L, 4.0, ev), Triple(5 * 86_400_000L, 4.0, ev)),
+        )
+        assertTrue(single > 50.0)
+        assertTrue(multi > single)
+    }
+
+    @Test fun erDoseKineticsFindsValidPeak() {
+        val concerta = ReleaseProfile(
+            "Concerta", "Methylphenidate", "XR", 210.0,
+            listOf(ReleaseInput(0.22, 0.0, "first_order", 0.025), ReleaseInput(0.78, 60.0, "zero_order", 600.0)),
+        )
+        val (tPeak, vPeak) = DoseKinetics.peak(concerta)
+        assertTrue(tPeak in 30.0..700.0)
+        assertTrue(vPeak > 0.0)
+        assertTrue(abs(DoseKinetics.normalizedLevel(tPeak, concerta) - 1.0) < 0.02)
+    }
+
+    @Test fun pdModelLeakyStepAndRecoveryBisection() {
+        val s1 = PdModel.stepShift(0.0, 1440.0, 3.5 * 1440.0, 2.5, 1.0)
+        assertTrue(s1 > 0.5)
+        val decayMin = PdModel.shiftDecayMinutes(listOf(s1 to 3.5 * 1440.0), targetShift = 1.10)
+        assertTrue(decayMin > 1440.0)
+        assertEquals(1.0, PdModel.gaddumOccupancy(listOf(1.0, 0.2)), 1e-6)
+    }
+}

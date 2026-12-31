@@ -1,0 +1,43 @@
+Tabletka Offline Substance Catalog — Data Sources & Licenses
+==============================================================
+
+Tabletka's bundled catalog (tabletka_catalog.db) is built exclusively from
+open-licensed public datasets and published peer-reviewed reference tables.
+No proprietary, restricted, or partner-gated databases are included.
+
+1. PsychonautWiki
+   License: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+   URL: https://psychonautwiki.org
+   Content: Dose ranges, duration phases, aliases, categories, and summaries.
+
+2. TripSit Factsheets
+   License: Open reference factsheet data
+   URL: https://tripsit.me
+   Content: Supplementary aliases, effects, categories, and formatted dose/duration tables.
+
+3. openFDA / FDA Global Substance Registration System (GSRS)
+   License: US Public Domain / CC0 1.0
+   URL: https://open.fda.gov
+   Content: Approved medicine registry, ATC codes, UNII/CAS identifiers, regulatory status.
+   Note: Does not imply FDA endorsement.
+
+4. NCBI PubChem
+   License: US Public Domain
+   URL: https://pubchem.ncbi.nlm.nih.gov
+   Content: Molecular formulas, weights, XLogP, TPSA, H-bond donors/acceptors, IUPAC names.
+
+5. Wikidata
+   License: CC0 1.0 Universal
+   URL: https://www.wikidata.org
+   Content: Multilingual generic substance names.
+
+6. Published Clinical Reference Tables
+   - Ashton, C.H. (2002). Benzodiazepines: How They Work and How to Withdraw (Table 1).
+   - CDC Clinical Practice Guideline for Prescribing Opioids for Pain (2022) oral MME table (US Public Domain).
+   - FDA ICH M12 Clinical Drug Interaction Studies Table (US Public Domain).
+   - FDA prescribing information for extended-release formulation release profiles (US Public Domain).
+   - Published 3-compartment depot pharmacokinetic fits for injectable estradiol and testosterone esters.
+   - Standard textbook pharmacology parameters (Stahl, Goodman & Gilman, PDSP Ki database).
+
+Notice: Tabletka is not medical advice. Pharmacokinetic, tolerance, and interaction
+models are population estimates for personal record-keeping and educational reference.

@@ -1,0 +1,14 @@
+{
+  "_meta": "Published 3-compartment depot pharmacokinetic parameters (days^-1) for injectable estradiol and testosterone esters (Aly / Transfemscience 2021; Behre et al.). Population estimates only.",
+  "esters": [
+    {"id": "ev", "analyte": "estradiol", "name": "Estradiol Valerate", "route": "intramuscular", "canonical_unit": "pg/mL", "alt_unit": "pmol/L", "alt_factor": 3.671, "d": 593.0, "k1": 0.238, "k2": 0.562, "k3": 4.92, "typical_interval_days": 5, "source": "Population 3-compartment depot fit"},
+    {"id": "ec", "analyte": "estradiol", "name": "Estradiol Cypionate", "route": "intramuscular", "canonical_unit": "pg/mL", "alt_unit": "pmol/L", "alt_factor": 3.671, "d": 203.0, "k1": 0.114, "k2": 0.180, "k3": 4.92, "typical_interval_days": 7, "source": "Population 3-compartment depot fit"},
+    {"id": "een", "analyte": "estradiol", "name": "Estradiol Enanthate", "route": "intramuscular", "canonical_unit": "pg/mL", "alt_unit": "pmol/L", "alt_factor": 3.671, "d": 192.0, "k1": 0.111, "k2": 0.209, "k3": 4.92, "typical_interval_days": 7, "source": "Population 3-compartment depot fit"},
+    {"id": "eu", "analyte": "estradiol", "name": "Estradiol Undecylate", "route": "intramuscular", "canonical_unit": "pg/mL", "alt_unit": "pmol/L", "alt_factor": 3.671, "d": 55.0, "k1": 0.029, "k2": 0.105, "k3": 4.92, "typical_interval_days": 28, "source": "Population 3-compartment depot fit"},
+    {"id": "eb", "analyte": "estradiol", "name": "Estradiol Benzoate", "route": "intramuscular", "canonical_unit": "pg/mL", "alt_unit": "pmol/L", "alt_factor": 3.671, "d": 910.0, "k1": 0.560, "k2": 0.910, "k3": 4.92, "typical_interval_days": 3, "source": "Population 3-compartment depot fit"},
+    {"id": "tp", "analyte": "testosterone", "name": "Testosterone Propionate", "route": "intramuscular", "canonical_unit": "ng/dL", "alt_unit": "nmol/L", "alt_factor": 0.0347, "d": 62.0, "k1": 0.450, "k2": 1.100, "k3": 6.50, "typical_interval_days": 3, "source": "Published depot model estimate"},
+    {"id": "te", "analyte": "testosterone", "name": "Testosterone Enanthate", "route": "intramuscular", "canonical_unit": "ng/dL", "alt_unit": "nmol/L", "alt_factor": 0.0347, "d": 19.5, "k1": 0.145, "k2": 0.380, "k3": 6.50, "typical_interval_days": 7, "source": "Published depot model estimate"},
+    {"id": "tc", "analyte": "testosterone", "name": "Testosterone Cypionate", "route": "intramuscular", "canonical_unit": "ng/dL", "alt_unit": "nmol/L", "alt_factor": 0.0347, "d": 16.8, "k1": 0.128, "k2": 0.310, "k3": 6.50, "typical_interval_days": 7, "source": "Published depot model estimate"},
+    {"id": "tu", "analyte": "testosterone", "name": "Testosterone Undecanoate", "route": "intramuscular", "canonical_unit": "ng/dL", "alt_unit": "nmol/L", "alt_factor": 0.0347, "d": 4.2, "k1": 0.021, "k2": 0.095, "k3": 6.50, "typical_interval_days": 70, "source": "Published depot model estimate"}
+  ]
+}
