@@ -1,42 +1,58 @@
+<img src="docs/tabletka.svg" width="96" alt="Tabletka’s lilac capsule icon">
+
 # Tabletka
 
-A clean-room Android dose journal, offline pharmacology reference, and pharmacokinetic timeline built with **Jetpack Compose**, **Material 3 Expressive**, and **Kotlin**, following the **draumaz m3e** design contract.
+Tabletka is a private dose journal for Android. Keep track of medications, supplements and other
+substances, see when you last took something and leave a note about how you felt.
 
-> Not medical advice. Pharmacokinetic, tolerance, and interaction models are population estimates for personal record-keeping and educational reference.
+Your journal and the built-in reference library work offline. There’s no account to set up, and
+the app doesn’t request internet access.
 
-## Highlights
+> **Not medical advice.** The charts show estimates. The interaction checker can miss combinations.
+> Neither can tell you what’s safe for you to take.
 
-- **Floating M3E navigation & wide rounded Google Sans Flex** — preserves the expanding floating pill with drag selection, SDK 37.2+ backdrop blur fallback, grouped tonal rows, and high-contrast Lilac / Mint / Peach / Wallpaper themes.
-- **Offline pharmacology catalog (1,213 substances)** — built by [tools/build_catalog.py](tools/build_catalog.py) exclusively from open-licensed datasets (PsychonautWiki CC BY-SA 4.0, TripSit, openFDA / FDA GSRS, NCBI PubChem, Wikidata CC0) plus published clinical reference tables (Ashton Manual 2002, CDC 2022 MME, FDA ICH M12 CYP DDI, depot ester PK, ER release profiles). No proprietary or restricted data.
-- **Multi-dose Quick Log composer** — stages individual substances, routines, and combination products; smart steppers, unit family conversions (`µg`/`mg`/`g`/`mL`/counts/custom units), alcohol ABV × mL calculator, approximate/unknown flags, meal state, and live interaction alerts against both staged and active doses.
-- **Pharmacokinetic & pharmacodynamic engines (pure Kotlin, JVM-tested)** — one-compartment Bateman & L'Hôpital limit, Newton-Raphson `ka`, RK4 Michaelis-Menten, exact zero-order alcohol `ZeroOrderCourse` (with sipping + 80% clearance band), 3-compartment depot ester PK, multi-input ER `DoseKinetics`, split flat-top generalized Gaussian timeline curves with Hill redose superposition, 3-axis `EffectEngine` with 27-point quadrature uncertainty bands, Borbély `SleepHorizon`, 4-layer interaction engine (overrides, PD class rules, CYP PK bridges, Alcohol+Benzo escalation), 365-day multi-layer tolerance replay, pure-ledger inventory replay, and journal-day adherence calendar (without shaming streaks).
-- **Local-first privacy** — isolated per-profile SQLite databases, optional App Lock passcode + separate Decoy Journal PIN (PBKDF2-HMAC-SHA256 salted hashes), notification privacy disclosure modes (hide names / hide details), zero cloud/account requirements, and `android:allowBackup="false"`.
-- **Import, export & encrypted backups** — auto-detects Encrypted Backup (AES-256-GCM + PBKDF2-HMAC-SHA256 600k rounds + authenticated AAD), Tabletka/Piru JSON v2, PsychonautWiki Journal JSON, Legacy Piru JSON, DrugsPRO JSON, psylogs.substance.wiki JSON, and RFC-4180 CSV/TSV/SSV (with formula-injection neutralization). Exports paginated clinical PDF (`PdfDocument`), Markdown, CSV, JSON v2, and encrypted `.tabletkaenc`. Includes local recovery snapshots and batch cleanup tools (remove duplicates, rename/move substance, convert units, shift timestamps).
+## Your first entry
 
-## Architecture
+Tabletka runs on **Android 11 or later**. You can [build an APK from source](docs/development.md#build-an-apk).
 
-Zero extra Gradle dependencies beyond the pinned draumaz m3e stack (Gradle 9.9.4, AGP 9.5.3, Compose compiler 2.5.0, Compose BOM 2026.12.00, compileSdk 37.2, minSdk 30, targetSdk 37):
+1. Choose **Standard** for the full library or **Medical** for a shorter list of medicines and
+   supplements. Tap **Start journaling**. You can change this later in **Settings**.
+2. Tap **Log dose** on the Tabletka tab. Search by name or brand, or pick a common entry.
+3. Check the amount and unit. If you’re unsure, mark the amount as approximate or unknown.
+4. Under **When**, leave **Now** selected or tap **Exact date and time**. If you remember at
+   lunch that you took something at 8:15 this morning, you can put it in the right place.
+5. Tap **Save entry**. To record several items together, add them before saving.
 
-| Package | Responsibility |
-| --- | --- |
-| `design/` | `DraumazTheme`, `Typography`, `FloatingNav`, `Glass`, `Shell`, `Components`, `Emblem`, `Charts` |
-| `domain/` | Pure Kotlin models: `RouteOfAdministration`, `DoseQuantity`, `Psid`, `Substance`, `JournalModels`, `PhaseGlyph` |
-| `engine/` | Pure Kotlin math & rules: `PkModel`, `PdModel`, `TimelineCurveEngine`, `EffectEngine`, `SessionClustering`, `InteractionEngine`, `ToleranceEngine`, `BodyLevelsEngine`, `EquivalenceEngine`, `InventoryEngine`, `AdherenceEngine`, `SearchAndColorEngines` |
-| `data/` | `JsonCodec`, `BackupCrypto`, `DeepLinkCodec`, `ImportExportEngine`, `PdfReportWriter`, `CatalogDatabase`, `JournalDatabase`, `ProfileManager`, `TabletkaRepository`, `ReminderScheduler` |
-| `features/` | `journal/`, `quicklog/`, `library/`, `tools/`, `insights/`, `lock/` |
-| `settings/` | `PreferenceStore`, `SettingsPage`, `DataStorageScreen`, `PaletteSheet`, `CreditsSheet` |
+Already have a journal? Choose **Import existing journal** on the welcome screen. Tabletka can
+read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CSV files.
 
-## Build & Verify
+## Find what you need
 
-```sh
-python3 tools/build_catalog.py --verify
-./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
-```
+- **When did I last take it?** Open **Timeline** to see individual entries or **Grouped** to
+  find the latest entry for each substance. **Sessions** brings nearby entries and notes together.
+- **What’s coming up?** In **Tools → My meds**, add a routine and turn on **Remind**. Allow
+  notifications for Tabletka in Android settings. **Insights → Adherence calendar** shows what
+  you logged each day, without streaks.
+- **How much is left?** Set a starting quantity in **Tools → Inventory** and record refills.
+  Tabletka uses your journal to estimate the remaining supply.
+- **What’s in the library?** Browse 1,213 substances by class, look up an alias or star a
+  favorite. Tap **+** in **Tools → Substance library** to add your own item.
+- **What changed over time?** Look through **Insights** for patterns, notes and estimated
+  timelines. **Clinical reports** lets you export a PDF, Markdown file or CSV.
 
-To rebuild `app/src/main/assets/tabletka_catalog.db` from open-licensed source JSONs:
+## Privacy and backups
 
-```sh
-python3 tools/build_catalog.py --sources /path/to/data/sources
-```
+In **Settings → Privacy, lock & profiles**, set a passcode or keep separate journals on one
+device. In **Settings → Notifications**, hide names or all details from reminders.
 
-Debug builds use `xyz.draumaz.tabletka.debug`. Release builds are unsigned until a downstream signing config is supplied. Bundled notices are in [app/src/main/assets](app/src/main/assets) (`DATA-LICENSES.txt`, `MIT-Kestrel.txt`, `OFL-GoogleSans.txt`).
+Before switching phones or uninstalling, go to **Settings → Backup, import & cleanup →
+Encrypted backup**. Save the file somewhere you can reach from the new phone and keep the
+passphrase. On the new phone, choose **Import existing journal** and select that file.
+
+Regular JSON, CSV, Markdown and PDF exports are readable by anyone with the file.
+
+## Behind the app
+
+Tabletka is built with Kotlin, Jetpack Compose and Material 3 Expressive.
+[Build and test](docs/development.md) · [Catalog sources](app/src/main/assets/DATA-LICENSES.txt) ·
+[Kestrel navigation](app/src/main/assets/MIT-Kestrel.txt) · [Google Sans Flex](app/src/main/assets/OFL-GoogleSans.txt)
