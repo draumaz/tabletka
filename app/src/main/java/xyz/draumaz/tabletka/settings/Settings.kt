@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.*
@@ -210,7 +211,13 @@ fun PageScope.SettingsPage(
                 Group(
                     { ActionRow("Notifications", if (journalState.notificationPrefs.masterEnabled) "Enabled" else "Paused", Icons.Rounded.Notifications, Tone.Primary) { notifOpen = true } },
                     { ActionRow("Privacy, lock & profiles", if (profileManager?.isLockEnabled == true) "Passcode enabled" else "Unlocked", Icons.Rounded.Lock, Tone.Secondary) { privacyOpen = true } },
-                    { ActionRow("Backup, import & cleanup", "${journalState.doses.size} entries on device", Icons.Rounded.Storage, Tone.Tertiary) { onOpenDataStorage?.invoke() } },
+                    {
+                        val count = journalState.doses.size
+                        ActionRow(
+                            "Backup, import & cleanup", pluralStringResource(R.plurals.entries_on_device, count, count),
+                            Icons.Rounded.Storage, Tone.Tertiary,
+                        ) { onOpenDataStorage?.invoke() }
+                    },
                 )
             }
             SpringFilledTonalButton(
@@ -432,7 +439,13 @@ fun DataStorageScreen(
     ToolFrame("Backup, import & cleanup", onBack) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
             Text(
-                "${state.doses.size} doses · ${state.sessions.size} sessions · ${state.dailyItems.size} meds · ${state.inventoryStates.size} supplies · ${state.customSubstances.size} custom",
+                listOf(
+                    pluralStringResource(R.plurals.dose_count, state.doses.size, state.doses.size),
+                    pluralStringResource(R.plurals.session_count, state.sessions.size, state.sessions.size),
+                    pluralStringResource(R.plurals.med_count, state.dailyItems.size, state.dailyItems.size),
+                    pluralStringResource(R.plurals.supply_count, state.inventoryStates.size, state.inventoryStates.size),
+                    "${state.customSubstances.size} custom",
+                ).joinToString(" · "),
                 Modifier.padding(14.dp),
                 style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,

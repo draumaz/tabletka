@@ -28,6 +28,26 @@
     <string name="footer_source">Source on GitHub</string>
     <string name="footer_support">Support on Ko-fi</string>
     <string name="link_failed">No browser available to open this link.</string>
+    <plurals name="entries_on_device">
+        <item quantity="one">%1$d entry on device</item>
+        <item quantity="other">%1$d entries on device</item>
+    </plurals>
+    <plurals name="dose_count">
+        <item quantity="one">%1$d dose</item>
+        <item quantity="other">%1$d doses</item>
+    </plurals>
+    <plurals name="session_count">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="med_count">
+        <item quantity="one">%1$d med</item>
+        <item quantity="other">%1$d meds</item>
+    </plurals>
+    <plurals name="supply_count">
+        <item quantity="one">%1$d supply</item>
+        <item quantity="other">%1$d supplies</item>
+    </plurals>
     <string name="close">Close</string>
     <string name="licenses">Credits and licenses</string>
     <string name="credits">Google Sans Flex · Google Sans Project Authors\nFloating navigation and glass · Kestrel\nPharmacology data · PsychonautWiki (CC BY-SA 4.0), TripSit, openFDA / FDA GSRS, NCBI PubChem, Wikidata (CC0), Ashton Manual (2002), CDC 2022 MME</string>
