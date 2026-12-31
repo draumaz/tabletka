@@ -1,0 +1,107 @@
+package xyz.draumaz.tabletka.features.quicklog
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import xyz.draumaz.tabletka.design.*
+import xyz.draumaz.tabletka.domain.CombinationProduct
+import xyz.draumaz.tabletka.domain.LibraryMode
+import xyz.draumaz.tabletka.domain.SubstanceSummary
+import xyz.draumaz.tabletka.engine.SearchEngine
+
+internal data class QuickMatches(
+    val term: String,
+    val substances: List<SubstanceSummary> = emptyList(),
+    val combinations: List<CombinationProduct> = emptyList(),
+)
+
+internal fun quickMatches(
+    term: String, summaries: List<SubstanceSummary>, mode: LibraryMode, products: List<CombinationProduct>,
+): QuickMatches {
+    if (term.isBlank()) return QuickMatches("")
+    val substances = SearchEngine.search(term, summaries, mode, limit = 10)
+    val combinations = if (term.length < 2) emptyList() else products.asSequence().filter { product ->
+        product.displayName.contains(term, ignoreCase = true) ||
+            product.canonicalName.contains(term, ignoreCase = true) ||
+            product.aliases.any { it.contains(term, ignoreCase = true) }
+    }.take(5).toList()
+    return QuickMatches(term, substances, combinations)
+}
+
+@Composable
+internal fun rememberQuickMatches(
+    term: String, summaries: List<SubstanceSummary>, mode: LibraryMode, products: List<CombinationProduct>,
+): QuickMatches {
+    // Keep the last rows in place until their replacements arrive. A new key cancels
+    // publication of the previous search, including when the user clears the field.
+    val results by produceState(QuickMatches(""), term, summaries, mode, products) {
+        value = if (term.isEmpty()) QuickMatches("") else withContext(Dispatchers.Default) {
+            quickMatches(term, summaries, mode, products)
+        }
+    }
+    return results
+}
+
+internal fun LazyListScope.matchRows(
+    matches: QuickMatches, term: String,
+    onSubstance: (String) -> Unit, onCombination: (CombinationProduct) -> Unit, onCustom: (String) -> Unit,
+) {
+    if (matches.term.isEmpty()) return
+    val current = matches.term == term
+    val count = matches.substances.size + matches.combinations.size
+    itemsIndexed(matches.substances, key = { _, s -> "sub:${s.id}:${s.normName}" }) { index, s ->
+        MatchRow(s.displayName, s.category.displayName, index, count, false, current, Modifier.animateItem()) {
+            onSubstance(s.canonicalName)
+        }
+    }
+    itemsIndexed(matches.combinations, key = { _, c -> "combo:${c.id}" }) { index, c ->
+        MatchRow(c.displayName, "Combo: ${c.components.joinToString(" + ") { it.substanceName }}",
+            matches.substances.size + index, count, true, current, Modifier.animateItem()) {
+            onCombination(c)
+        }
+    }
+    if (count == 0) {
+        item(key = "noMatches") {
+            Text("No matches", Modifier.animateItem().padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    item(key = "custom") {
+        SpringTextButton({ onCustom(term) }, enabled = current, modifier = Modifier.animateItem()) {
+            Icon(Icons.Rounded.Add, null)
+            Spacer(Modifier.width(4.dp))
+            Text("Create custom substance \"$term\"")
+        }
+    }
+}
+
+@Composable
+private fun MatchRow(
+    name: String, detail: String, index: Int, count: Int, combination: Boolean,
+    enabled: Boolean, modifier: Modifier, onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier.fillMaxWidth().cardAction(enabled = enabled, onClick = onClick),
+        shape = groupShape(index, count),
+        color = if (combination) colors.secondaryContainer else colors.surfaceContainerHigh,
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleSmallEmphasized)
+                Text(detail, style = MaterialTheme.typography.bodySmall,
+                    color = if (combination) colors.onSecondaryContainer else colors.onSurfaceVariant)
+            }
+            Icon(if (combination) Icons.Rounded.Layers else Icons.Rounded.AddCircleOutline, null,
+                tint = if (combination) colors.onSecondaryContainer else colors.primary)
+        }
+    }
+}

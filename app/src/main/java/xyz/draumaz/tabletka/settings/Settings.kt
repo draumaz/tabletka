@@ -3,6 +3,7 @@ package xyz.draumaz.tabletka.settings
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -18,9 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,18 +39,19 @@ import xyz.draumaz.tabletka.features.tools.ToolFrame
 
 @Composable
 fun PaletteSheet(selected: Palette, dismiss: () -> Unit, choose: (Palette) -> Unit) {
-    val haptics = LocalHapticFeedback.current
+    val tap = rememberKeyTap()
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val options = Palette.entries.filter { it != Palette.Wallpaper || Build.VERSION.SDK_INT >= 31 }
     DetailSheet(stringResource(R.string.palette), dismiss) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             options.forEachIndexed { index, option ->
                 val palette = paletteScheme(option, dark)
+                val source = remember { MutableInteractionSource() }
                 Surface(shape = groupShape(index, options.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                     OptionRow(
                         stringResource(option.label), null,
-                        Modifier.selectable(option == selected, role = Role.RadioButton) {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        Modifier.pressScale(source, 0.97f).selectable(option == selected, source, ripple(), role = Role.RadioButton) {
+                            tap()
                             choose(option)
                             dismiss()
                         },
@@ -152,7 +152,7 @@ fun PageScope.SettingsPage(
                     { ActionRow("Backup, import & cleanup", "${journalState.doses.size} entries on device", Icons.Rounded.Storage, Tone.Tertiary) { onOpenDataStorage?.invoke() } },
                 )
             }
-            FilledTonalButton(
+            SpringFilledTonalButton(
                 onClick = {
                     val previous = prefs
                     change(Preferences())
@@ -164,7 +164,6 @@ fun PageScope.SettingsPage(
                 },
                 enabled = prefs != Preferences(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(Icons.Rounded.Restore, null)
                 Spacer(Modifier.width(8.dp))
@@ -185,7 +184,7 @@ fun PageScope.SettingsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                TextButton({ creditsOpen = true }, shapes = ButtonDefaults.shapes()) {
+                SpringTextButton({ creditsOpen = true }) {
                     Text(stringResource(R.string.licenses))
                 }
             }
@@ -211,13 +210,13 @@ fun PageScope.SettingsPage(
                 OutlinedTextField(wakeH, { wakeH = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Wake hour") }, singleLine = true)
                 OutlinedTextField(dayStart, { dayStart = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Day starts") }, singleLine = true)
             }
-            FilterChip(grapefruit, { grapefruit = !grapefruit }, { Text("Show grapefruit toggle") })
-            FilterChip(aldh2, { aldh2 = !aldh2 }, { Text("ALDH2 deficiency") })
+            SpringFilterChip(grapefruit, { grapefruit = !grapefruit }, { Text("Show grapefruit toggle") })
+            SpringFilterChip(aldh2, { aldh2 = !aldh2 }, { Text("ALDH2 deficiency") })
             Text("CYP2D6 phenotype (display only)", style = MaterialTheme.typography.labelLargeEmphasized)
             FlowRowCompat(CypPhenotype.entries) { ph ->
-                FilterChip(cyp2d6 == ph, { cyp2d6 = ph }, { Text(ph.label) })
+                SpringFilterChip(cyp2d6 == ph, { cyp2d6 = ph }, { Text(ph.label) })
             }
-            Button({
+            SpringButton({
                 onUpdateProfile(
                     p.copy(
                         bodyWeightKg = (wt.toDoubleOrNull() ?: p.bodyWeightKg).coerceIn(25.0, 250.0),
@@ -230,7 +229,7 @@ fun PageScope.SettingsPage(
                     )
                 )
                 bodyOpen = false
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { Text("Save") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Save") }
         }
     }
 
@@ -242,19 +241,19 @@ fun PageScope.SettingsPage(
                 Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, order.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${idx + 1}. $src", Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
-                        IconButton({ if (idx > 0) { val tmp = order[idx - 1]; order[idx - 1] = order[idx]; order[idx] = tmp } }, enabled = idx > 0) {
+                        SpringIconButton({ if (idx > 0) { val tmp = order[idx - 1]; order[idx - 1] = order[idx]; order[idx] = tmp } }, enabled = idx > 0) {
                             Icon(Icons.Rounded.KeyboardArrowUp, "Move up")
                         }
-                        IconButton({ if (idx < order.lastIndex) { val tmp = order[idx + 1]; order[idx + 1] = order[idx]; order[idx] = tmp } }, enabled = idx < order.lastIndex) {
+                        SpringIconButton({ if (idx < order.lastIndex) { val tmp = order[idx + 1]; order[idx + 1] = order[idx]; order[idx] = tmp } }, enabled = idx < order.lastIndex) {
                             Icon(Icons.Rounded.KeyboardArrowDown, "Move down")
                         }
                     }
                 }
             }
-            Button({
+            SpringButton({
                 onUpdateProfile(journalState.profile.copy(sourcePriority = order.toList()))
                 sourcesOpen = false
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { Text("Save order") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Save order") }
         }
     }
 
@@ -265,7 +264,7 @@ fun PageScope.SettingsPage(
             Text("Choose 2 to 5 tabs for the floating pill.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             allTabs.forEach { (key, lbl) ->
                 val isOn = key in selected
-                FilterChip(
+                SpringFilterChip(
                     selected = isOn,
                     onClick = {
                         if (isOn && selected.size > 2 && key != "journal") selected.remove(key)
@@ -274,10 +273,10 @@ fun PageScope.SettingsPage(
                     label = { Text(lbl) },
                 )
             }
-            Button({
+            SpringButton({
                 onUpdateProfile(journalState.profile.copy(pinnedTabs = selected.toList()))
                 tabsOpen = false
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shapes = ButtonDefaults.shapes()) { Text("Apply tabs") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Apply tabs") }
         }
     }
 
@@ -292,16 +291,15 @@ fun PageScope.SettingsPage(
                     Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, pairs.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(key.replace("|", " + "), Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
-                            TextButton({ onUpdateProfile(p.copy(mutedInteractionPairs = p.mutedInteractionPairs - key)) }) {
+                            SpringTextButton({ onUpdateProfile(p.copy(mutedInteractionPairs = p.mutedInteractionPairs - key)) }) {
                                 Text("Unmute")
                             }
                         }
                     }
                 }
-                OutlinedButton(
+                SpringOutlinedButton(
                     onClick = { onUpdateProfile(p.copy(mutedInteractionPairs = emptySet())); mutedOpen = false },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shapes = ButtonDefaults.shapes(),
                 ) { Text("Unmute all") }
             }
         }
@@ -331,16 +329,16 @@ fun PageScope.SettingsPage(
                 Text("App Lock passcode (4 digits)", style = MaterialTheme.typography.labelLargeEmphasized)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(newPin, { if (it.length <= 4) newPin = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Main PIN") }, singleLine = true)
-                    Button({ if (newPin.length == 4) { profileManager.setMainPin(newPin); newPin = ""; privacyOpen = false } }) { Text("Set") }
+                    SpringButton({ if (newPin.length == 4) { profileManager.setMainPin(newPin); newPin = ""; privacyOpen = false } }) { Text("Set") }
                 }
                 if (profileManager.isLockEnabled) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(decoyPin, { if (it.length <= 4) decoyPin = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Decoy PIN (optional)") }, singleLine = true)
-                        Button({ if (decoyPin.length == 4) { profileManager.setDecoyPin(decoyPin); decoyPin = "" } }) { Text("Set") }
+                        SpringButton({ if (decoyPin.length == 4) { profileManager.setDecoyPin(decoyPin); decoyPin = "" } }) { Text("Set") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text("Lock now") }
-                        TextButton({ profileManager.setMainPin(null); privacyOpen = false }) { Text("Disable lock", color = MaterialTheme.colorScheme.error) }
+                        SpringFilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text("Lock now") }
+                        SpringTextButton({ profileManager.setMainPin(null); privacyOpen = false }) { Text("Disable lock", color = MaterialTheme.colorScheme.error) }
                     }
                 }
                 HorizontalDivider()
@@ -350,17 +348,17 @@ fun PageScope.SettingsPage(
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(pm.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
                             if (pm.id == journalState.activeProfile.id) Text("Active", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLargeEmphasized)
-                            else TextButton({ onSwitchProfile?.invoke(pm.id); privacyOpen = false }) { Text("Switch") }
+                            else SpringTextButton({ onSwitchProfile?.invoke(pm.id); privacyOpen = false }) { Text("Switch") }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(newProfileName, { newProfileName = it }, Modifier.weight(1f), label = { Text("New profile name") }, singleLine = true)
-                    Button({ if (newProfileName.isNotBlank()) { onCreateProfile?.invoke(newProfileName); newProfileName = "" } }) { Text("Add") }
+                    SpringButton({ if (newProfileName.isNotBlank()) { onCreateProfile?.invoke(newProfileName); newProfileName = "" } }) { Text("Add") }
                 }
             } else {
                 Text("Passcode protection is active.", style = MaterialTheme.typography.bodyMedium)
-                FilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text("Lock now") }
+                SpringFilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text("Lock now") }
             }
         }
     }
@@ -419,7 +417,7 @@ fun DataStorageScreen(
         )
         if (!state.isDecoyActive) {
             SectionTitle("Recovery snapshots")
-            FilledTonalButton(onCreateSnapshot, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+            SpringFilledTonalButton(onCreateSnapshot, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.Save, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Save snapshot now")
@@ -431,12 +429,12 @@ fun DataStorageScreen(
                             Text(snap.label, style = MaterialTheme.typography.titleSmallEmphasized)
                             Text("${snap.sizeBytes / 1024} KB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton({ onRestoreSnapshot(snap.filename) }) { Text("Restore") }
+                        SpringTextButton({ onRestoreSnapshot(snap.filename) }) { Text("Restore") }
                     }
                 }
             }
         }
-        TextButton({ confirmWipe = true }, modifier = Modifier.fillMaxWidth()) {
+        SpringTextButton({ confirmWipe = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Delete all journal data", color = MaterialTheme.colorScheme.error)
         }
     }
@@ -448,11 +446,11 @@ fun DataStorageScreen(
             title = { Text("Encrypt backup") },
             text = { OutlinedTextField(pass, { pass = it }, label = { Text("Passphrase") }, singleLine = true) },
             confirmButton = {
-                TextButton({
+                SpringTextButton({
                     if (pass.length >= 4) { onExportEncrypted(pass); showEncryptDialog = false }
                 }) { Text("Export") }
             },
-            dismissButton = { TextButton({ showEncryptDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showEncryptDialog = false }) { Text("Cancel") } },
         )
     }
 
@@ -463,12 +461,12 @@ fun DataStorageScreen(
             title = { Text("Shift all timestamps") },
             text = { OutlinedTextField(mins, { mins = it }, label = { Text("Offset minutes (e.g. -60 or +30)") }, singleLine = true) },
             confirmButton = {
-                TextButton({
+                SpringTextButton({
                     mins.toLongOrNull()?.let(onShiftTimes)
                     showShiftDialog = false
                 }) { Text("Apply") }
             },
-            dismissButton = { TextButton({ showShiftDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showShiftDialog = false }) { Text("Cancel") } },
         )
     }
 
@@ -485,14 +483,14 @@ fun DataStorageScreen(
                 }
             },
             confirmButton = {
-                TextButton({
+                SpringTextButton({
                     if (fromName.isNotBlank() && toName.isNotBlank()) {
                         onRenameSubstance(fromName.trim(), toName.trim())
                         showRenameDialog = false
                     }
                 }) { Text("Apply") }
             },
-            dismissButton = { TextButton({ showRenameDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showRenameDialog = false }) { Text("Cancel") } },
         )
     }
 
@@ -506,19 +504,19 @@ fun DataStorageScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(subName, { subName = it }, label = { Text("Substance") }, singleLine = true)
                     FlowRowCompat(listOf("µg", "mg", "g", "mL")) { u ->
-                        FilterChip(targetUnit == u, { targetUnit = u }, { Text(u) })
+                        SpringFilterChip(targetUnit == u, { targetUnit = u }, { Text(u) })
                     }
                 }
             },
             confirmButton = {
-                TextButton({
+                SpringTextButton({
                     if (subName.isNotBlank()) {
                         onConvertUnits(subName.trim(), targetUnit)
                         showConvertDialog = false
                     }
                 }) { Text("Convert") }
             },
-            dismissButton = { TextButton({ showConvertDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showConvertDialog = false }) { Text("Cancel") } },
         )
     }
 
@@ -528,9 +526,9 @@ fun DataStorageScreen(
             title = { Text("Delete all journal data?") },
             text = { Text("A local recovery snapshot will be created before clearing entries.") },
             confirmButton = {
-                TextButton({ onWipeAll(); confirmWipe = false }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                SpringTextButton({ onWipeAll(); confirmWipe = false }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton({ confirmWipe = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ confirmWipe = false }) { Text("Cancel") } },
         )
     }
 }
@@ -548,7 +546,7 @@ private fun CreditsSheet(dismiss: () -> Unit) {
     DetailSheet(stringResource(R.string.licenses), dismiss) {
         Text(stringResource(R.string.credits), style = MaterialTheme.typography.titleMedium)
         Text(licenses, style = MaterialTheme.typography.bodySmall)
-        Button(dismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 48.dp)) {
+        SpringButton(dismiss, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.close))
         }
     }

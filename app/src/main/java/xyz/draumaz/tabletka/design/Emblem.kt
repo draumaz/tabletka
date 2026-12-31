@@ -31,10 +31,14 @@ private fun rememberTurn(running: Boolean): State<Float> {
         snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { factor ->
             if (factor <= 0f) return@collectLatest
             var last = withFrameNanos { it }
+            var speed = 0f
             while (true) {
                 withFrameNanos { now ->
                     val seconds = (now - last).coerceAtMost(100_000_000L) / 1_000_000_000f
-                    degrees.floatValue = (degrees.floatValue + 9f * seconds / factor) % 360f
+                    // Ease back into the turn after a fling, without catching up on paused time.
+                    val dt = seconds / factor
+                    speed += (9f - speed) * (1f - kotlin.math.exp(-dt * 6f))
+                    degrees.floatValue = (degrees.floatValue + speed * dt) % 360f
                     last = now
                 }
             }
@@ -49,10 +53,15 @@ fun Emblem(
     stateKey: Any, modifier: Modifier = Modifier, running: Boolean = true,
     glyph: @Composable () -> Unit,
 ) {
-    val angle = rememberTurn(running && LocalAmbientMotion.current && !LocalScrolling.current)
+    val scrolling = LocalScrolling.current
+    val angle = rememberTurn(running && LocalAmbientMotion.current && !scrolling)
     val pop = remember { Animatable(1f) }
     val cookie = MaterialShapes.Cookie9Sided.toShape()
     LaunchedEffect(stateKey) {
+        if (!running || scrolling || (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) <= 0f) {
+            pop.snapTo(1f)
+            return@LaunchedEffect
+        }
         pop.snapTo(0.84f)
         pop.animateTo(1f, spring(0.38f, 320f))
     }

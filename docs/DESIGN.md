@@ -53,7 +53,7 @@ The pair in each cell is normal / emphasized. Display tracking is −0.7 sp. Mat
 
 ## The floating bar in detail
 
-The host owns navigation state, insets, bottom fade and snackbars. `FloatingNav` owns the shape, selection, target measurement and feedback. Read both `design/Shell.kt` and `design/FloatingNav.kt` before changing either.
+The host owns navigation state, insets and snackbars. Let lists scroll behind the gesture handle and apply bottom insets to the overlay and the end of the scroll range. `FloatingNav` owns the shape, selection, target measurement and feedback. Read both `design/Shell.kt` and `design/FloatingNav.kt` before changing either.
 
 | Token | Value |
 | --- | --- |

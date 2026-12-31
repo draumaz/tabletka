@@ -20,7 +20,7 @@
     <string name="motion">Ambient motion</string>
     <string name="motion_hint">Let decorative shapes spin while the screen is still.</string>
     <string name="haptics">Haptic feedback</string>
-    <string name="haptics_hint">Feel taps and steps as you move between tabs.</string>
+    <string name="haptics_hint">Feel a short tap on controls and a tick as you slide between tabs.</string>
     <string name="reset">Restore defaults</string>
     <string name="restored">Default settings restored</string>
     <string name="undo">Undo</string>

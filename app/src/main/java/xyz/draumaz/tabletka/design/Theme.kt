@@ -31,6 +31,7 @@ data class Preferences(
     val haptics: Boolean = true,
 )
 
+internal val LocalHapticsEnabled = staticCompositionLocalOf { true }
 val LocalAmbientMotion = staticCompositionLocalOf { true }
 
 private val quiet = object : HapticFeedback {
@@ -98,6 +99,7 @@ fun DraumazTheme(preferences: Preferences = Preferences(), content: @Composable 
         Mode.Dark -> true
     }
     CompositionLocalProvider(
+        LocalHapticsEnabled provides preferences.haptics,
         LocalAmbientMotion provides preferences.ambient,
         LocalHapticFeedback provides if (preferences.haptics) LocalHapticFeedback.current else quiet,
     ) {

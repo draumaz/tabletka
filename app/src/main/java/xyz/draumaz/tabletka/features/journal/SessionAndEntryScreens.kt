@@ -1,12 +1,13 @@
 package xyz.draumaz.tabletka.features.journal
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.*
@@ -97,14 +99,14 @@ fun SessionDetailScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
                         session.title?.takeIf { it.isNotBlank() } ?: dateFmt.format(Date(session.startDateMs)),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.headlineSmallEmphasized,
                     )
-                    IconButton({ onExportSession(session) }) { Icon(Icons.Rounded.Share, "Export session") }
-                    IconButton({ showRename = true }) { Icon(Icons.Rounded.Edit, "Rename") }
+                    SpringIconButton({ onExportSession(session) }) { Icon(Icons.Rounded.Share, "Export session") }
+                    SpringIconButton({ showRename = true }) { Icon(Icons.Rounded.Edit, "Rename") }
                 }
             }
 
@@ -115,14 +117,17 @@ fun SessionDetailScreen(
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MultiCurveChart(
-                            series = series,
-                            startMs = startMs,
-                            endMs = endMs,
-                            nowMs = System.currentTimeMillis(),
-                            noteMarkersMs = session.notes.map { it.timestampMs },
-                            modifier = Modifier.fillMaxWidth().height(170.dp),
-                        )
+                        Crossfade(series, animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            label = "timeline model") { curves ->
+                            MultiCurveChart(
+                                series = curves,
+                                startMs = startMs,
+                                endMs = endMs,
+                                nowMs = System.currentTimeMillis(),
+                                noteMarkersMs = session.notes.map { it.timestampMs },
+                                modifier = Modifier.fillMaxWidth().height(170.dp),
+                            )
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             series.take(4).forEach { s ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -183,7 +188,7 @@ fun SessionDetailScreen(
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text("${f.severity.label}: ${f.substanceA} + ${f.substanceB}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
-                                        TextButton({ onMuteInteraction(f.pairKey) }) { Text("Mute") }
+                                        SpringTextButton({ onMuteInteraction(f.pairKey) }) { Text("Mute") }
                                     }
                                     Text(f.summary, style = MaterialTheme.typography.bodySmall)
                                 }
@@ -195,19 +200,17 @@ fun SessionDetailScreen(
 
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    SpringButton(
                         onClick = { showNewNote = true },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.NoteAdd, null)
                         Spacer(Modifier.width(6.dp))
                         Text("Add note")
                     }
-                    FilledTonalButton(
+                    SpringFilledTonalButton(
                         onClick = { onScheduleCheckIn(60) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Rounded.NotificationsActive, null)
                         Spacer(Modifier.width(6.dp))
@@ -219,7 +222,7 @@ fun SessionDetailScreen(
             item { SectionTitle("Doses") }
             itemsIndexed(session.doses.sortedBy { it.timestampMs }, key = { _, d -> d.id }) { idx, d ->
                 Surface(
-                    Modifier.fillMaxWidth().clickable { onOpenEntry(d.id) },
+                    Modifier.fillMaxWidth().cardAction { onOpenEntry(d.id) },
                     shape = groupShape(idx, session.doses.size),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
@@ -241,7 +244,7 @@ fun SessionDetailScreen(
                 item { SectionTitle("Notes & check-ins") }
                 itemsIndexed(session.notes.sortedBy { it.timestampMs }, key = { _, n -> n.id }) { idx, n ->
                     Surface(
-                        Modifier.fillMaxWidth().clickable { editingNote = n },
+                        Modifier.fillMaxWidth().cardAction { editingNote = n },
                         shape = groupShape(idx, session.notes.size),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -305,12 +308,12 @@ fun SessionDetailScreen(
                 OutlinedTextField(titleDraft, { titleDraft = it }, label = { Text("Title") }, singleLine = true)
             },
             confirmButton = {
-                TextButton({
+                SpringTextButton({
                     onSaveSessionMeta(session.copy(title = titleDraft.trim().ifBlank { null }))
                     showRename = false
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton({ showRename = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showRename = false }) { Text("Cancel") } },
         )
     }
 }
@@ -338,7 +341,7 @@ fun SessionNoteSheet(
         Text("Intensity (Shulgin)", style = MaterialTheme.typography.labelLargeEmphasized)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("±", "+", "++", "+++", "++++").forEachIndexed { idx, lbl ->
-                FilterChip(
+                SpringFilterChip(
                     selected = shulgin == idx,
                     onClick = { shulgin = if (shulgin == idx) null else idx },
                     label = { Text(lbl) },
@@ -346,23 +349,17 @@ fun SessionNoteSheet(
                 )
             }
         }
-        val moodSlider = remember { SliderState(value = mood.toFloat(), steps = 5, trackRange = -3f..3f) }
-        Text("Mood: $mood", style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
-        Slider(state = moodSlider, onValueChange = { moodSlider.value = it; mood = it.roundToInt() })
-        val energySlider = remember { SliderState(value = energy.toFloat(), steps = 5, trackRange = -3f..3f) }
-        Text("Energy: $energy", style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
-        Slider(state = energySlider, onValueChange = { energySlider.value = it; energy = it.roundToInt() })
-        val socialSlider = remember { SliderState(value = social.toFloat(), steps = 5, trackRange = -3f..3f) }
-        Text("Social: $social", style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
-        Slider(state = socialSlider, onValueChange = { socialSlider.value = it; social = it.roundToInt() })
+        RatingSlider("Mood", mood) { mood = it }
+        RatingSlider("Energy", energy) { energy = it }
+        RatingSlider("Social", social) { social = it }
         Text("Did it work?", style = MaterialTheme.typography.labelLargeEmphasized)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(-1 to "Less", 0 to "About right", 1 to "More").forEach { (v, lbl) ->
-                FilterChip(worked == v, { worked = if (worked == v) null else v }, { Text(lbl) })
+                SpringFilterChip(worked == v, { worked = if (worked == v) null else v }, { Text(lbl) })
             }
         }
         OutlinedTextField(hrText, { hrText = it.filter { c -> c.isDigit() } }, Modifier.fillMaxWidth(), label = { Text("Heart rate (bpm, optional)") }, singleLine = true)
-        Button(
+        SpringButton(
             onClick = {
                 onSave(
                     SessionNote(
@@ -381,10 +378,9 @@ fun SessionNoteSheet(
                 )
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shapes = ButtonDefaults.shapes(),
         ) { Text("Save note") }
         if (onDelete != null) {
-            TextButton(onDelete, modifier = Modifier.fillMaxWidth()) {
+            SpringTextButton(onDelete, modifier = Modifier.fillMaxWidth()) {
                 Text("Delete note", color = MaterialTheme.colorScheme.error)
             }
         }
@@ -399,7 +395,7 @@ fun EntryDetailScreen(
     onDelete: (String) -> Unit,
     onOpenSubstance: (String) -> Unit,
 ) {
-    var amountText by remember { mutableStateOf(if (entry.isUnknownDose) "" else entry.amount.doseFormatted()) }
+    var amountText by remember(entry.id) { mutableStateOf(if (entry.isUnknownDose) "" else entry.amount.editableAmount()) }
     var unit by remember { mutableStateOf(entry.unit) }
     var route by remember { mutableStateOf(entry.route) }
     var notes by remember { mutableStateOf(entry.notes.orEmpty()) }
@@ -408,7 +404,8 @@ fun EntryDetailScreen(
     var isUnknown by remember { mutableStateOf(entry.isUnknownDose) }
     var meal by remember { mutableStateOf(entry.meal) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val fmt = remember { SimpleDateFormat("EEE, MMM d yyyy · HH:mm", Locale.getDefault()) }
+    var entryTime by remember(entry.id, entry.timestampMs) { mutableStateOf(EntryTime.Exact(entry.timestampMs)) }
+    val amount = if (isUnknown) 0.0 else parseDraftAmount(amountText)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -418,13 +415,13 @@ fun EntryDetailScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(entry.displayTitle, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized)
-                    TextButton({ onOpenSubstance(entry.substance) }) { Text("Info") }
+                    SpringTextButton({ onOpenSubstance(entry.substance) }) { Text("Info") }
                 }
             }
             item {
-                Text(fmt.format(Date(entry.timestampMs)), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EntryTimeButton(entryTime) { entryTime = it }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -432,6 +429,8 @@ fun EntryDetailScreen(
                         value = amountText,
                         onValueChange = { amountText = it },
                         enabled = !isUnknown,
+                        isError = amount == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         label = { Text("Amount") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -447,14 +446,14 @@ fun EntryDetailScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(isApprox, { isApprox = !isApprox }, { Text("Approximate") })
-                    FilterChip(isUnknown, { isUnknown = !isUnknown }, { Text("Unknown amount") })
+                    SpringFilterChip(isApprox, { isApprox = !isApprox }, { Text("Approximate") })
+                    SpringFilterChip(isUnknown, { isUnknown = !isUnknown }, { Text("Unknown amount") })
                 }
             }
             item {
                 Text("Route", style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRowCompat(RouteOfAdministration.entries) { r ->
-                    FilterChip(route == r, { route = r }, { Text(r.shortName) })
+                    SpringFilterChip(route == r, { route = r }, { Text(r.shortName) })
                 }
             }
             if (route == RouteOfAdministration.ORAL) {
@@ -462,7 +461,7 @@ fun EntryDetailScreen(
                     Text("Meal state", style = MaterialTheme.typography.titleSmallEmphasized)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MealState.entries.forEach { m ->
-                            FilterChip(meal == m, { meal = if (meal == m) null else m }, { Text(m.displayName) })
+                            SpringFilterChip(meal == m, { meal = if (meal == m) null else m }, { Text(m.displayName) })
                         }
                     }
                 }
@@ -474,12 +473,12 @@ fun EntryDetailScreen(
                 OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2)
             }
             item {
-                Button(
+                SpringButton(
                     onClick = {
-                        val parsed = if (isUnknown) 0.0 else (amountText.toDoubleOrNull() ?: entry.amount)
+                        if (amount == null) return@SpringButton
                         onSave(
-                            entry.copy(
-                                amount = parsed.coerceAtLeast(0.0),
+                            entry.movedTo(entryTime.timestampMs).copy(
+                                amount = amount,
                                 unit = DoseQuantity.normalizeUnit(unit),
                                 route = route,
                                 isApproximate = isApprox && !isUnknown,
@@ -491,12 +490,12 @@ fun EntryDetailScreen(
                         )
                         onBack()
                     },
+                    enabled = amount != null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                    shapes = ButtonDefaults.shapes(),
                 ) { Text("Save changes") }
             }
             item {
-                TextButton({ confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+                SpringTextButton({ confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Delete entry", color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -509,11 +508,11 @@ fun EntryDetailScreen(
             title = { Text("Delete entry?") },
             text = { Text("This removes ${entry.displayTitle} from your journal.") },
             confirmButton = {
-                TextButton({ onDelete(entry.id); confirmDelete = false; onBack() }) {
+                SpringTextButton({ onDelete(entry.id); confirmDelete = false; onBack() }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ confirmDelete = false }) { Text("Cancel") } },
         )
     }
 }
@@ -528,4 +527,17 @@ fun <T> FlowRowCompat(items: List<T>, content: @Composable (T) -> Unit) {
     ) {
         items.forEach { content(it) }
     }
+}
+
+@Composable
+private fun RatingSlider(label: String, value: Int, update: (Int) -> Unit) {
+    val slider = remember { SliderState(value = value.toFloat(), steps = 5, trackRange = -3f..3f) }
+    val tap = rememberKeyTap()
+    Text("$label: $value", style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
+    Slider(state = slider, onValueChange = { next ->
+        val oldStep = slider.value.roundToInt()
+        slider.value = next
+        if (next.roundToInt() != oldStep) tap()
+        update(next.roundToInt())
+    })
 }

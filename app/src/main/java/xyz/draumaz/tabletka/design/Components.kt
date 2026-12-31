@@ -1,14 +1,16 @@
 package xyz.draumaz.tabletka.design
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,11 +20,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -73,8 +76,8 @@ fun Hero(
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth().height(144.dp), contentAlignment = Alignment.Center, content = art)
             Text(title, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-            Button(onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors(ink, container)) {
+            SpringButton(onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                colors = ButtonDefaults.buttonColors(ink, container)) {
                 Icon(icon, null)
                 Spacer(Modifier.width(10.dp))
                 Text(action, style = MaterialTheme.typography.titleMediumEmphasized,
@@ -159,7 +162,7 @@ fun ActionRow(
     title: String, detail: String?, icon: ImageVector, tone: Tone = Tone.Primary,
     onClick: () -> Unit,
 ) {
-    OptionRow(title, detail, Modifier.clickable(role = Role.Button, onClick = onClick),
+    OptionRow(title, detail, Modifier.cardAction(onClick = onClick),
         leading = { BadgeIcon(icon, tone) },
         trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) })
 }
@@ -169,9 +172,10 @@ fun SwitchRow(
     title: String, detail: String?, icon: ImageVector, checked: Boolean, tone: Tone = Tone.Primary,
     onChange: (Boolean) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-    OptionRow(title, detail, Modifier.toggleable(checked, role = Role.Switch) {
-        haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+    val tap = rememberKeyTap()
+    val source = remember { MutableInteractionSource() }
+    OptionRow(title, detail, Modifier.pressScale(source, 0.97f).toggleable(checked, source, ripple(), role = Role.Switch) {
+        tap()
         onChange(it)
     }, leading = { BadgeIcon(icon, tone) }, trailing = {
         Switch(checked, onCheckedChange = null,
@@ -187,7 +191,7 @@ fun <T> ChoiceStrip(
     val labels = choices.map { label(it) }
     val style = MaterialTheme.typography.labelLargeEmphasized
     val measurer = rememberTextMeasurer()
-    val haptics = LocalHapticFeedback.current
+    val tap = rememberKeyTap()
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val vertical = labels.any {
             with(LocalDensity.current) { measurer.measure(it, style).size.width.toDp() + 22.dp > maxWidth / choices.size }
@@ -195,22 +199,40 @@ fun <T> ChoiceStrip(
         @Composable
         fun option(index: Int, modifier: Modifier) {
             val active = choices[index] == selected
+            val source = remember { MutableInteractionSource() }
             val colors = MaterialTheme.colorScheme
-            val fill by animateColorAsState(if (active) colors.primary else colors.surfaceContainerHigh)
-            val ink by animateColorAsState(if (active) colors.onPrimary else colors.onSurface)
+            val fill by animateColorAsState(if (active) colors.primary else colors.surfaceContainerHigh,
+                MaterialTheme.motionScheme.defaultEffectsSpec(), label = "choice fill")
+            val ink by animateColorAsState(if (active) colors.onPrimary else colors.onSurface,
+                MaterialTheme.motionScheme.defaultEffectsSpec(), label = "choice ink")
             val start = if (index == 0) 28.dp else 8.dp
             val end = if (index == choices.lastIndex) 28.dp else 8.dp
-            val shape = when {
-                active -> CircleShape
-                vertical -> groupShape(index, choices.size)
-                else -> RoundedCornerShape(start, end, end, start)
-            }
-            Box(modifier.clip(shape).background(fill).selectable(active, role = Role.RadioButton) {
-                if (!active) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    onSelect(choices[index])
-                }
-            }.heightIn(min = 52.dp).padding(8.dp), contentAlignment = Alignment.Center) {
+            val group = if (vertical) groupShape(index, choices.size)
+                else RoundedCornerShape(start, end, end, start)
+            val rounding by animateFloatAsState(if (active) 1f else 0f,
+                MaterialTheme.motionScheme.fastSpatialSpec(), label = "choice corners")
+            Box(
+                modifier.pressScale(source, 0.95f)
+                    .graphicsLayer {
+                        val fraction = rounding.coerceIn(0f, 1f)
+                        fun radius(corner: CornerSize): Float {
+                            val startPx = corner.toPx(size, this)
+                            return startPx + (size.minDimension / 2 - startPx) * fraction
+                        }
+                        shape = RoundedCornerShape(radius(group.topStart), radius(group.topEnd),
+                            radius(group.bottomEnd), radius(group.bottomStart))
+                        clip = true
+                    }
+                    .drawBehind { drawRect(fill) }
+                    .selectable(active, source, ripple(), role = Role.RadioButton) {
+                        if (!active) {
+                            tap()
+                            onSelect(choices[index])
+                        }
+                    }
+                    .heightIn(min = 52.dp).padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(labels[index], style = style, color = ink, textAlign = TextAlign.Center)
             }
         }
@@ -224,18 +246,35 @@ fun <T> ChoiceStrip(
 
 @Composable
 fun DetailSheet(title: String, dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = dismiss,
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    SheetFrame(dismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized)
             body()
         }
+    }
+}
+
+/** Shared modal window. The caller owns its scroll container and bottom content inset. */
+@Composable
+internal fun SheetFrame(dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        // Reserve the cutout before Material measures the sheet and places its drag anchors.
+        // Inside contentWindowInsets, the top inset depends on the current sheet offset.
+        // Animating that content's height would feed the changing inset back into the offset.
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) },
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        // The sheet owns a separate window from the edge-to-edge activity.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.isNavigationBarContrastEnforced = false }
+        body()
     }
 }

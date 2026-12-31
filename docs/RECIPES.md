@@ -4,7 +4,7 @@ Read [Design](DESIGN.md) for the visual constraints. Paths are relative to `app/
 
 ## Where a change belongs
 
-Open `Previews.kt` in Android Studio for phone, night, large text and two-pane previews. They use `App` with an in-memory preference state. Use an emulator for gestures, platform glass, system bars, Back and persistence.
+Open `Previews.kt` in Android Studio for phone, night, large text and two-pane previews. They use `App` with an in-memory preference state. Use a device or emulator for gestures, platform glass, system bars, Back and persistence.
 
 | Intent | First edit | Keep intact |
 | --- | --- | --- |
@@ -14,7 +14,10 @@ Open `Previews.kt` in Android Studio for phone, night, large text and two-pane p
 | Add a screen | A product feature package beside `settings/` | Stateless controls with callbacks, independent preview data |
 | Page scrolling, fold or system insets | `design/Shell.kt`, `design/LayoutPolicy.kt` | Nav overlay, bottom clearance, no double insets |
 | Navigation interaction | `design/FloatingNav.kt` | Tab roles, labels, same coordinate space for drags and placement |
+| Press feedback | `design/Motion.kt` | Use the Spring button or chip wrappers, or `cardAction` for a row. Share the interaction source with the ripple and emit one key tap on click |
 | Reusable rows, hero, sheet | `design/Components.kt` | Clip before ripple, count-aware corners, one target per row |
+| Item entry | `design/ItemSearchField.kt`, `features/quicklog/` | Keep the cursor still, animate keyed results and dismiss the keyboard in the field’s own window |
+| Entry timestamps | `design/EntryTimePicker.kt`, `domain/EntryTime.kt` | Resolve relative shortcuts once per batch at Save. Preserve the local calendar day and the selected minute for exact times |
 | Decorative motion | `design/Emblem.kt` | Graphics-layer reads, zero frames on pause |
 | Appearance setting | `settings/Settings.kt`, `settings/PreferenceStore.kt`, `Preferences` | Defaults, persistence, restore, Undo, semantics |
 | App name, art, starting theme | `res/values/strings.xml`, `drawable/mark.xml`, `mipmap-anydpi/ic_launcher.xml`, `values*/` | Adaptive and monochrome icon, light and dark starting surfaces |
@@ -29,7 +32,7 @@ Choose a stable, untranslated key. Add the destination and matching branch in th
 // In App's listOf(...)
 Destination("history", stringResource(R.string.history), Icons.Rounded.History),
 
-// In DraumazShell's when (key)
+// In App's RoutedShell content, inside when (key)
 "history" -> HistoryPage(history, onOpen = openEntry)
 ```
 
@@ -85,7 +88,7 @@ fun PageScope.SessionPage(
 
 ## Long collections
 
-A long list needs lazy measurement. Use a full-screen composable directly in a shell branch, outside `Panels`. The shell has already applied the safe drawing insets. This simple example is a single centered column. For a list/detail product expose the same split policy from `PageScope` and place a list and detail in separate bounded panes so neither spans a hinge.
+A long list needs lazy measurement. Use a full-screen composable directly in a shell branch, outside `Panels`. The shell applies top and side insets. Keep bottom insets in the list’s end padding via `NavClearance` so content can scroll behind the gesture handle. This simple example is a single centered column. For a list/detail product expose the same split policy from `PageScope` and place a list and detail in separate bounded panes so neither spans a hinge.
 
 ```kotlin
 @Composable
@@ -115,6 +118,8 @@ Here `Entry` is your model with stable `id`, `title` and nullable `subtitle`. Pr
 
 Use `DetailSheet` for a bounded secondary task. Keep the open flag and draft in the caller. Restore small draft values with `rememberSaveable` when appropriate. The sheet opens expanded and can scroll. For a long editor build a bounded body with a pinned action row and IME padding. Check keyboard visibility, navigation mode and 200% text.
 
+`SheetFrame` reserves the top safe area outside the sheet’s drag anchors. Material subtracts the sheet’s current offset from any top inset supplied through `contentWindowInsets`. That can repeatedly change an animated editor’s target height as it moves. Let an expanded editor fill the available height inside the frame.
+
 ```kotlin
 var showPicker by rememberSaveable { mutableStateOf(false) }
 // In the page
@@ -130,6 +135,19 @@ if (showPicker) {
 ```
 
 Use a snackbar for a reversible operation. The host is already above the pill. Pass an immutable snapshot to Undo, dismiss an outdated action when a more recent change supersedes it, and choose a scope that lasts as long as the operation. Use an explicit confirmation for a permanent destructive action. Show persistent failures next to the affected control with a recovery path.
+
+## Check motion on a device or emulator
+
+1. Drag across the pill, reverse direction mid-spring, then hold still. Selection should follow the targets from touch-down. Repeat with five tabs, large text and RTL. Each icon should retain its spoken name when labels disappear.
+2. Scroll Journal, open a session, open an entry, then go Back. The journal should return to its previous position. Repeat with a rapid Back during entry. The outgoing page should ignore taps and disappear from accessibility traversal.
+3. Fling the journal with the emblem visible. Its rotation should pause and resume from the same angle. Open Quick Log or filters to check that it pauses behind the sheet. Disable ambient motion and then try a system animator duration scale of zero.
+4. Compare cold and repeat opens of a substance, the pharmacology table and receptor search. Use a system trace to check the main thread for database reads and long frames. JVM tests cover direction and width limits. Frame timing needs a running app.
+5. With gesture navigation enabled, swipe inward from either edge of a detail. Hold halfway, reverse and release. The current screen should stay active with its edits intact. Complete a swipe to reveal the originating tab. From a secondary tab, preview Home. At Home, Android owns Back.
+6. Scroll a long list and a sheet behind the system gesture handle. Check that no solid strip cuts off the scrolling content and that the final item can settle above the controls. Repeat with the keyboard open.
+7. Tap a button, a chip, a switch and a row. Each completed action should give a single short key tap. A cancelled press or a disabled control should stay quiet. Repeat with app haptics off.
+8. In Quick Log, type and delete characters rapidly. The field should stay in place as matches change. Select a result or combination. The keyboard should close and the editor should appear. Clear the amount and type `0.050`. The draft should retain those digits. Dismiss the sheet without saving.
+9. Try **When → Exact date and time** with the clock and keyboard. Change the date, then cancel the outer dialog. The previous choice should remain selected. In a test profile, save a batch with an exact time and check that every entry has the same timestamp. Edit the time on one entry and check its amount and duration.
+10. On a device with a camera cutout, open Quick Log with an empty journal and select a Common entry without focusing search. Wait for the editor to expand, then leave it untouched for five seconds. The handle, heading and editor should stay still. Remove the draft item and repeat with the keyboard open.
 
 ## State and ownership
 

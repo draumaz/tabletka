@@ -1,7 +1,7 @@
 package xyz.draumaz.tabletka.features.insights
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,7 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.R
@@ -109,7 +111,7 @@ private fun InsightFrame(title: String, onBack: () -> Unit, content: @Composable
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized)
                 }
             }
@@ -176,7 +178,13 @@ fun UsageStatsScreen(state: JournalState, categoryFor: (String) -> SubstanceCate
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(modifier, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontFeatureSettings = "tnum"))
+            val motion = MaterialTheme.motionScheme
+            AnimatedContent(value, transitionSpec = {
+                (slideInVertically(motion.fastSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec())) togetherWith
+                    (slideOutVertically(motion.fastSpatialSpec()) { -it / 4 } + fadeOut(motion.fastEffectsSpec()))
+            }, label = "statistic") { count ->
+                Text(count, style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontFeatureSettings = "tnum"))
+            }
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -185,9 +193,8 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 fun AdherenceScreen(state: JournalState, onCheckOffSlot: (DailyDoseItem, Int) -> Unit, onBack: () -> Unit) {
     val nowMs = System.currentTimeMillis()
-    val cal = remember { Calendar.getInstance() }
     var monthOffset by remember { mutableIntStateOf(0) }
-    val monthDays = remember(state.dailyItems, state.doses, monthOffset, state.profile.splitDaysAtNoon) {
+    val monthDays = remember(state.dailyItems, state.doses, monthOffset, state.profile.splitDaysAtNoon, state.profile.dayStartsAtHour) {
         val c = Calendar.getInstance().apply {
             add(Calendar.MONTH, monthOffset)
             set(Calendar.DAY_OF_MONTH, 1)
@@ -214,12 +221,32 @@ fun AdherenceScreen(state: JournalState, onCheckOffSlot: (DailyDoseItem, Int) ->
 
     InsightFrame("Adherence calendar", onBack) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ monthOffset-- }) { Icon(Icons.Rounded.ChevronLeft, "Previous month") }
-            Text(monthLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
-            IconButton({ monthOffset++ }) { Icon(Icons.Rounded.ChevronRight, "Next month") }
+            SpringIconButton({ monthOffset-- }) { Icon(Icons.Rounded.ChevronLeft, "Previous month") }
+            Crossfade(monthLabel, Modifier.weight(1f), MaterialTheme.motionScheme.defaultEffectsSpec(),
+                label = "month title") { title ->
+                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+            }
+            SpringIconButton({ monthOffset++ }) { Icon(Icons.Rounded.ChevronRight, "Next month") }
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-            AdherenceMonthGrid(monthDays, selected?.dayStartMs, { selected = it }, Modifier.padding(14.dp))
+            val motion = MaterialTheme.motionScheme
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            AnimatedContent(
+                targetState = monthDays,
+                contentKey = { it.first().dayStartMs },
+                transitionSpec = {
+                    val forward = targetState.first().dayStartMs > initialState.first().dayStartMs
+                    val sign = if (forward != rtl) 1 else -1
+                    (slideInHorizontally(motion.defaultSpatialSpec()) { sign * it / 5 } +
+                        fadeIn(motion.defaultEffectsSpec())) togetherWith
+                        (slideOutHorizontally(motion.defaultSpatialSpec()) { -sign * it / 5 } +
+                            fadeOut(motion.fastEffectsSpec()))
+                },
+                label = "calendar",
+            ) { days ->
+                AdherenceMonthGrid(days, selected?.dayStartMs, { selected = it },
+                    Modifier.inactiveIf(days !== monthDays).padding(14.dp))
+            }
         }
         selected?.let { day ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -237,7 +264,7 @@ fun AdherenceScreen(state: JournalState, onCheckOffSlot: (DailyDoseItem, Int) ->
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             if (slot.isTaken) Text("Logged", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLargeEmphasized)
-                            else TextButton({ onCheckOffSlot(slot.item, slot.slotMinutes) }) { Text("Log") }
+                            else SpringTextButton({ onCheckOffSlot(slot.item, slot.slotMinutes) }) { Text("Log") }
                         }
                     }
                 }
@@ -446,7 +473,7 @@ fun HormoneLevelsScreen(
                 }
             }
         }
-        Button({ showAddLab = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+        SpringButton({ showAddLab = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(Icons.Rounded.Add, null)
             Spacer(Modifier.width(6.dp))
             Text("Add lab measurement")
@@ -459,7 +486,7 @@ fun HormoneLevelsScreen(
                         Text("${lab.valueCanonical.doseFormatted()} $unitLabel", style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"))
                         Text(SimpleDateFormat("MMM d, yyyy", activeLocale).format(Date(lab.dateMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton({ onDeleteLab(lab.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
+                    SpringIconButton({ onDeleteLab(lab.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
                 }
             }
         }
@@ -471,14 +498,13 @@ fun HormoneLevelsScreen(
         DetailSheet("Add lab result", { showAddLab = false }) {
             OutlinedTextField(valText, { valText = it }, Modifier.fillMaxWidth(), label = { Text("Value ($unitLabel)") }, singleLine = true)
             OutlinedTextField(noteText, { noteText = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, singleLine = true)
-            Button(
+            SpringButton(
                 onClick = {
-                    val v = valText.toDoubleOrNull() ?: return@Button
+                    val v = valText.toDoubleOrNull() ?: return@SpringButton
                     onSaveLab(LabMeasurement(dateMs = System.currentTimeMillis(), analyteKey = analyte, valueCanonical = v, inputUnit = unitLabel, note = noteText.trim().ifBlank { null }))
                     showAddLab = false
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shapes = ButtonDefaults.shapes(),
             ) { Text("Save lab") }
         }
     }

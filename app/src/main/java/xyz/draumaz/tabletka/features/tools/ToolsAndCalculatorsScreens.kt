@@ -1,9 +1,10 @@
 package xyz.draumaz.tabletka.features.tools
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.data.catalog.CatalogDatabase
 import xyz.draumaz.tabletka.data.store.JournalState
@@ -102,7 +105,7 @@ private fun Icons.Rounded.GlossaryPlaceholder(): ImageVector = Icons.Rounded.Aut
 
 @Composable
 private fun ToolGridTile(title: String, icon: ImageVector, tone: Tone, modifier: Modifier, onClick: () -> Unit) {
-    Surface(modifier.clickable(onClick = onClick), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(modifier.cardAction(onClick = onClick), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BadgeIcon(icon, tone)
             Text(title, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 2)
@@ -112,6 +115,16 @@ private fun ToolGridTile(title: String, icon: ImageVector, tone: Tone, modifier:
 
 @Composable
 fun ToolFrame(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    LazyToolFrame(title, onBack, trailing) {
+        item { Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
+    }
+}
+
+@Composable
+private fun LazyToolFrame(
+    title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null,
+    rows: LazyListScope.() -> Unit,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
@@ -120,12 +133,12 @@ fun ToolFrame(title: String, onBack: () -> Unit, trailing: (@Composable () -> Un
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized)
                     trailing?.invoke()
                 }
             }
-            item { Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
+            rows()
         }
     }
 }
@@ -143,7 +156,7 @@ fun MyMedsScreen(
 
     ToolFrame(
         "My meds", onBack,
-        trailing = { IconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, "Add med") } },
+        trailing = { SpringIconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, "Add med") } },
     ) {
         if (state.dailyItems.isEmpty()) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -156,7 +169,7 @@ fun MyMedsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     list.forEachIndexed { idx, item ->
                         Surface(
-                            Modifier.fillMaxWidth().clickable { editing = item },
+                            Modifier.fillMaxWidth().cardAction { editing = item },
                             shape = groupShape(idx, list.size),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
@@ -165,7 +178,7 @@ fun MyMedsScreen(
                                 detail = "${item.amount.doseFormatted()} ${item.unit} · ${item.frequency.label} · ${item.reminderTimesMinutes.joinToString { AdherenceEngine.formatMinutes(it) }}",
                                 leading = { BadgeIcon(Icons.Rounded.Medication, Tone.Secondary) },
                                 trailing = {
-                                    TextButton({ onCheckOff(item, item.reminderTimesMinutes.firstOrNull() ?: 480) }) { Text("Log") }
+                                    SpringTextButton({ onCheckOff(item, item.reminderTimesMinutes.firstOrNull() ?: 480) }) { Text("Log") }
                                 },
                             )
                         }
@@ -196,24 +209,24 @@ fun MyMedsScreen(
             }
             Text("Routine", style = MaterialTheme.typography.labelLargeEmphasized)
             FlowRowCompat(listOf("Morning", "Afternoon", "Evening", "Night", "Anytime")) { r ->
-                FilterChip(routine == r, { routine = r }, { Text(r) })
+                SpringFilterChip(routine == r, { routine = r }, { Text(r) })
             }
             Text("Frequency", style = MaterialTheme.typography.labelLargeEmphasized)
             FlowRowCompat(MedFrequency.entries) { f ->
-                FilterChip(freq == f, { freq = f }, { Text(f.label) })
+                SpringFilterChip(freq == f, { freq = f }, { Text(f.label) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(hour, { hour = it.filter { c -> c.isDigit() } }, Modifier.weight(1f), label = { Text("Hour (0-23)") }, singleLine = true)
                 OutlinedTextField(min, { min = it.filter { c -> c.isDigit() } }, Modifier.weight(1f), label = { Text("Minute") }, singleLine = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(remind, { remind = !remind }, { Text("Remind") })
-                FilterChip(quiet, { quiet = !quiet }, { Text("Quiet") })
-                FilterChip(bgMed, { bgMed = !bgMed }, { Text("Background") })
+                SpringFilterChip(remind, { remind = !remind }, { Text("Remind") })
+                SpringFilterChip(quiet, { quiet = !quiet }, { Text("Quiet") })
+                SpringFilterChip(bgMed, { bgMed = !bgMed }, { Text("Background") })
             }
-            Button(
+            SpringButton(
                 onClick = {
-                    if (name.isBlank()) return@Button
+                    if (name.isBlank()) return@SpringButton
                     val slot = ((hour.toIntOrNull() ?: 8).coerceIn(0, 23) * 60) + (min.toIntOrNull() ?: 0).coerceIn(0, 59)
                     onSave(
                         DailyDoseItem(
@@ -233,10 +246,9 @@ fun MyMedsScreen(
                     showAdd = false; editing = null
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shapes = ButtonDefaults.shapes(),
             ) { Text("Save schedule") }
             if (base != null) {
-                TextButton({ onDelete(base.id); editing = null }, modifier = Modifier.fillMaxWidth()) {
+                SpringTextButton({ onDelete(base.id); editing = null }, modifier = Modifier.fillMaxWidth()) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -255,7 +267,7 @@ fun InventoryScreen(
     var showAdd by remember { mutableStateOf(false) }
     var restockFor by remember { mutableStateOf<InventoryItem?>(null) }
 
-    ToolFrame("Inventory", onBack, trailing = { IconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, "Add supply") } }) {
+    ToolFrame("Inventory", onBack, trailing = { SpringIconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, "Add supply") } }) {
         if (state.inventoryStates.isEmpty()) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Text("No supplies tracked yet. Add an item to count down automatically from logged doses.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
@@ -289,9 +301,9 @@ fun InventoryScreen(
                             color = color,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton({ restockFor = st.item }) { Text("Restock / adjust") }
+                            SpringTextButton({ restockFor = st.item }) { Text("Restock / adjust") }
                             Spacer(Modifier.weight(1f))
-                            TextButton({ onDeleteItem(st.item.id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                            SpringTextButton({ onDeleteItem(st.item.id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -315,10 +327,10 @@ fun InventoryScreen(
                 OutlinedTextField(strength, { strength = it }, Modifier.weight(1f), label = { Text("mg per unit (opt.)") }, singleLine = true)
                 OutlinedTextField(lowAt, { lowAt = it }, Modifier.weight(1f), label = { Text("Low alert at") }, singleLine = true)
             }
-            Button(
+            SpringButton(
                 onClick = {
-                    val startQty = qty.toDoubleOrNull() ?: return@Button
-                    if (name.isBlank()) return@Button
+                    val startQty = qty.toDoubleOrNull() ?: return@SpringButton
+                    if (name.isBlank()) return@SpringButton
                     val now = System.currentTimeMillis()
                     onSaveItem(
                         InventoryItem(
@@ -334,7 +346,6 @@ fun InventoryScreen(
                     showAdd = false
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shapes = ButtonDefaults.shapes(),
             ) { Text("Save supply") }
         }
     }
@@ -345,14 +356,13 @@ fun InventoryScreen(
         DetailSheet("Update ${item.displayTitle}", { restockFor = null }) {
             ChoiceStrip(listOf(StockEventKind.RESTOCK, StockEventKind.ADJUSTMENT), kind, { it.label }) { kind = it }
             OutlinedTextField(amt, { amt = it }, Modifier.fillMaxWidth(), label = { Text("Amount (${item.unit})") }, singleLine = true)
-            Button(
+            SpringButton(
                 onClick = {
-                    val v = amt.toDoubleOrNull() ?: return@Button
+                    val v = amt.toDoubleOrNull() ?: return@SpringButton
                     onAddEvent(item.id, ManualStockEvent(kind = kind, amount = v, dateMs = System.currentTimeMillis()))
                     restockFor = null
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shapes = ButtonDefaults.shapes(),
             ) { Text("Apply") }
         }
     }
@@ -371,6 +381,7 @@ fun InteractionCheckerScreen(
         }
     }
     var query by remember { mutableStateOf("") }
+    val finishTyping = rememberFinishTyping()
     val searchHits = remember(query, state.summaries) {
         if (query.isBlank()) emptyList() else SearchEngine.search(query, state.summaries, limit = 8)
     }
@@ -384,15 +395,11 @@ fun InteractionCheckerScreen(
     }
 
     ToolFrame("Interaction checker", onBack) {
-        OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth(),
-            placeholder = { Text("Add substance to compare…") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            singleLine = true,
-        )
+        ItemSearchField(query, { query = it }, "Add substance to compare…")
         if (searchHits.isNotEmpty()) {
             FlowRowCompat(searchHits) { s ->
-                SuggestionChip(onClick = {
+                SpringSuggestionChip(onClick = {
+                    finishTyping()
                     if (s.canonicalName !in selected) selected.add(s.canonicalName)
                     query = ""
                 }, label = { Text(s.displayName) })
@@ -400,7 +407,10 @@ fun InteractionCheckerScreen(
         }
         val quick = listOf("Alcohol", "Alprazolam", "MDMA", "Sertraline", "Phenelzine", "Oxycodone", "Tramadol", "Caffeine", "Cocaine", "LSD", "Lithium")
         FlowRowCompat(quick) { name ->
-            FilterChip(name in selected, { if (name in selected) selected.remove(name) else selected.add(name) }, { Text(name) })
+            SpringFilterChip(name in selected, {
+                finishTyping()
+                if (name in selected) selected.remove(name) else selected.add(name)
+            }, { Text(name) })
         }
         if (selected.size >= 2) {
             SectionTitle("Results (${findings.size})")
@@ -518,7 +528,7 @@ fun InjectionLevelsCalculatorScreen(esters: List<EsterPkProfile>, onBack: () -> 
 
     ToolFrame("Injection levels", onBack) {
         FlowRowCompat(esters) { e ->
-            FilterChip(selected.id == e.id, { selected = e; intervalText = e.typicalIntervalDays.toString() }, { Text(e.name) })
+            SpringFilterChip(selected.id == e.id, { selected = e; intervalText = e.typicalIntervalDays.toString() }, { Text(e.name) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text("Dose (mg)") }, singleLine = true)
@@ -556,7 +566,7 @@ fun BenzoEquivalenceScreen(entries: List<BenzoEquivalent>, onBack: () -> Unit) {
             OutlinedTextField(amountText, { amountText = it }, Modifier.fillMaxWidth(), label = { Text("Dose (mg)") }, singleLine = true)
         }
         entries.forEachIndexed { idx, e ->
-            Surface(Modifier.fillMaxWidth().clickable { selected = e }, shape = groupShape(idx, entries.size), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(Modifier.fillMaxWidth().cardAction { selected = e }, shape = groupShape(idx, entries.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(e.name, style = MaterialTheme.typography.titleSmallEmphasized)
@@ -596,7 +606,7 @@ fun OpioidMmeScreen(entries: List<OpioidMmeEntry>, onBack: () -> Unit) {
             OutlinedTextField(amountText, { amountText = it }, Modifier.fillMaxWidth(), label = { Text("Oral dose (mg)") }, singleLine = true)
         }
         entries.forEachIndexed { idx, e ->
-            Surface(Modifier.fillMaxWidth().clickable { selected = e }, shape = groupShape(idx, entries.size), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(Modifier.fillMaxWidth().cardAction { selected = e }, shape = groupShape(idx, entries.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(e.name, style = MaterialTheme.typography.titleSmallEmphasized)
@@ -638,10 +648,12 @@ fun SolutionMathScreen(onBack: () -> Unit) {
 @Composable
 fun PharmaTableScreen(summaries: List<SubstanceSummary>, onOpenSubstance: (String) -> Unit, onBack: () -> Unit) {
     val withHl = remember(summaries) { summaries.filter { it.halfLifeMinutes != null }.sortedBy { it.halfLifeMinutes } }
-    ToolFrame("Pharmacology table", onBack) {
-        Text("Sorted by elimination half-life (${withHl.size} substances).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        withHl.forEachIndexed { idx, s ->
-            Surface(Modifier.fillMaxWidth().clickable { onOpenSubstance(s.canonicalName) }, shape = groupShape(idx, withHl.size), color = MaterialTheme.colorScheme.surfaceContainer) {
+    LazyToolFrame("Pharmacology table", onBack) {
+        item {
+            Text("Sorted by elimination half-life (${withHl.size} substances).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        itemsIndexed(withHl, key = { _, s -> "${s.id}_${s.normName}" }) { idx, s ->
+            Surface(Modifier.fillMaxWidth().cardAction { onOpenSubstance(s.canonicalName) }, shape = groupShape(idx, withHl.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(s.displayName, style = MaterialTheme.typography.titleSmallEmphasized)
@@ -657,15 +669,28 @@ fun PharmaTableScreen(summaries: List<SubstanceSummary>, onOpenSubstance: (Strin
 @Composable
 fun ReceptorSearchScreen(catalog: CatalogDatabase, onOpenSubstance: (String) -> Unit, onBack: () -> Unit) {
     var query by remember { mutableStateOf("5-HT2A") }
-    val targets = remember { catalog.availableTargets() }
-    val hits = remember(query) { catalog.searchByTarget(query) }
-    ToolFrame("Receptor target search", onBack) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Target (e.g. 5-HT2A, DAT, MOR, GABA-A)") }, singleLine = true)
-        FlowRowCompat(targets.take(14)) { t ->
-            FilterChip(query.equals(t, true), { query = t }, { Text(t) })
+    val finishTyping = rememberFinishTyping()
+    val targets by produceState(emptyList<String>(), catalog) {
+        value = withContext(Dispatchers.IO) { catalog.availableTargets() }
+    }
+    // A new query must not leave tappable results from the previous one on screen.
+    val term = query
+    val hits by key(catalog, term) {
+        produceState(emptyList<Triple<SubstanceSummary, ReceptorBinding, Double>>()) {
+            value = withContext(Dispatchers.IO) { catalog.searchByTarget(term) }
         }
-        hits.forEachIndexed { idx, (s, b, _) ->
-            Surface(Modifier.fillMaxWidth().clickable { onOpenSubstance(s.canonicalName) }, shape = groupShape(idx, hits.size), color = MaterialTheme.colorScheme.surfaceContainer) {
+    }
+    LazyToolFrame("Receptor target search", onBack) {
+        item {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Target (e.g. 5-HT2A, DAT, MOR, GABA-A)") }, singleLine = true)
+        }
+        item {
+            FlowRowCompat(targets.take(14)) { t ->
+                SpringFilterChip(query.equals(t, true), { finishTyping(); query = t }, { Text(t) })
+            }
+        }
+        itemsIndexed(hits) { idx, (s, b, _) ->
+            Surface(Modifier.fillMaxWidth().cardAction { finishTyping(); onOpenSubstance(s.canonicalName) }, shape = groupShape(idx, hits.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(s.displayName, style = MaterialTheme.typography.titleSmallEmphasized)
@@ -680,8 +705,8 @@ fun ReceptorSearchScreen(catalog: CatalogDatabase, onOpenSubstance: (String) -> 
 
 @Composable
 fun DrugClassesScreen(classes: List<DrugClassGuide>, onBack: () -> Unit) {
-    ToolFrame("Drug classes", onBack) {
-        classes.forEach { c ->
+    LazyToolFrame("Drug classes", onBack) {
+        items(classes, key = { it.slug }) { c ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized)
@@ -700,9 +725,11 @@ fun EffectGlossaryScreen(effects: List<EffectConcept>, onBack: () -> Unit) {
     val filtered = remember(effects, query) {
         if (query.isBlank()) effects else effects.filter { it.name.contains(query, true) || it.domain.contains(query, true) || it.summary.contains(query, true) }
     }
-    ToolFrame("Effect glossary", onBack) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Filter effects…") }, singleLine = true)
-        filtered.forEachIndexed { idx, e ->
+    LazyToolFrame("Effect glossary", onBack) {
+        item {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Filter effects…") }, singleLine = true)
+        }
+        itemsIndexed(filtered, key = { _, e -> e.id }) { idx, e ->
             Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, filtered.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth()) {
@@ -718,16 +745,18 @@ fun EffectGlossaryScreen(effects: List<EffectConcept>, onBack: () -> Unit) {
 
 @Composable
 fun RecoveryGuideScreen(classes: List<DrugClassGuide>, onBack: () -> Unit) {
-    ToolFrame("Recovery guide", onBack) {
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-            Text(
-                "Hydration balance: ~250 mL/hour while physically active, less at rest, favoring electrolytes. More is not safer — excessive plain water causes hyponatremia.",
-                Modifier.padding(14.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+    LazyToolFrame("Recovery guide", onBack) {
+        item {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(
+                    "Hydration balance: ~250 mL/hour while physically active, less at rest, favoring electrolytes. More is not safer — excessive plain water causes hyponatremia.",
+                    Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         }
-        classes.forEach { c ->
+        items(classes, key = { it.slug }) { c ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(c.name, style = MaterialTheme.typography.titleSmallEmphasized)

@@ -1,7 +1,9 @@
 package xyz.draumaz.tabletka.features.lock
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -59,10 +61,14 @@ fun AppLockScreen(
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 repeat(4) { idx ->
-                    Box(
-                        Modifier.size(16.dp).clip(CircleShape)
-                            .background(if (idx < pin.length) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    val filled = idx < pin.length
+                    val dotScale by animateFloatAsState(if (filled) 1f else 0.76f,
+                        MaterialTheme.motionScheme.fastSpatialSpec(), label = "passcode dot")
+                    val color by animateColorAsState(
+                        if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        MaterialTheme.motionScheme.defaultEffectsSpec(), label = "passcode fill",
                     )
+                    Box(Modifier.size(16.dp).graphicsLayer { scaleX = dotScale; scaleY = dotScale }.background(color, CircleShape))
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -77,7 +83,7 @@ fun AppLockScreen(
                                 Box(
                                     Modifier.size(72.dp).clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .clickable {
+                                        .cardAction(pressedScale = 0.87f) {
                                             error = false
                                             if (key == "del") {
                                                 if (pin.isNotEmpty()) pin = pin.dropLast(1)
@@ -133,22 +139,20 @@ fun OnboardingSheet(
                 textAlign = TextAlign.Start,
             )
         }
-        Button(
+        SpringButton(
             onClick = { onComplete(profile.copy(libraryMode = mode, disclosureTier = tier, onboardingDone = true)) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            shapes = ButtonDefaults.shapes(),
         ) {
             Icon(Icons.Rounded.Science, null)
             Spacer(Modifier.width(8.dp))
             Text("Start journaling")
         }
-        OutlinedButton(
+        SpringOutlinedButton(
             onClick = {
                 onComplete(profile.copy(libraryMode = mode, disclosureTier = tier, onboardingDone = true))
                 onImportNow()
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shapes = ButtonDefaults.shapes(),
         ) {
             Icon(Icons.Rounded.MedicalServices, null)
             Spacer(Modifier.width(8.dp))

@@ -1,5 +1,6 @@
 package xyz.draumaz.tabletka.domain
 
+import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -176,6 +177,16 @@ sealed class DoseQuantity {
             return volumeMl.coerceAtLeast(0.0) * concentrationMgPerMl.coerceAtLeast(0.0)
         }
     }
+}
+
+/** Round-trip a saved amount through an editable field without rounding or grouping. */
+fun Double.editableAmount(): String =
+    if (isFinite()) BigDecimal.valueOf(this).stripTrailingZeros().toPlainString() else ""
+
+fun parseDraftAmount(text: String, decimal: Char = DecimalFormatSymbols.getInstance().decimalSeparator): Double? {
+    val normalized = text.replace(decimal, '.')
+    if (normalized.any { it !in '0'..'9' && it != '.' }) return null
+    return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
 fun Double.doseFormatted(): String {

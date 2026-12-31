@@ -1,10 +1,13 @@
 package xyz.draumaz.tabletka.features.journal
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +49,7 @@ fun JournalScreen(
     onOpenInteractions: () -> Unit,
     onCheckOffMed: (DailyDoseItem, Int) -> Unit,
     onOpenMyMeds: () -> Unit,
+    obscured: Boolean = false,
 ) {
     var mode by rememberSaveable { mutableStateOf(JournalViewMode.SESSIONS) }
     var filterSubstance by rememberSaveable { mutableStateOf<String?>(null) }
@@ -53,13 +57,10 @@ fun JournalScreen(
     var filterTag by rememberSaveable { mutableStateOf<String?>(null) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
-    val availableSubstances = remember(state.doses) { state.doses.map { it.substance }.distinct().sorted() }
-    val availableCategories = remember(state.doses) { state.doses.map { categoryFor(it.substance).displayName }.distinct().sorted() }
-    val availableTags = remember(state.doses) { state.doses.flatMap { it.tags }.distinct().sorted() }
     val hasFilters = filterSubstance != null || filterCategory != null || filterTag != null
 
     val filteredDoses = remember(state.doses, filterSubstance, filterCategory, filterTag) {
-        state.doses.filter { d ->
+        if (!hasFilters) state.doses else state.doses.filter { d ->
             (filterSubstance == null || d.substance.equals(filterSubstance, true)) &&
                 (filterCategory == null || categoryFor(d.substance).displayName == filterCategory) &&
                 (filterTag == null || d.tags.any { it.equals(filterTag, true) })
@@ -84,8 +85,10 @@ fun JournalScreen(
         AdherenceEngine.summarizeDay(state.dailyItems, state.doses, todayStart, nowMs, state.profile.dayStartsAtHour)
     }
 
+    val list = rememberLazyListState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
+            state = list,
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = NavClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -93,7 +96,7 @@ fun JournalScreen(
             item(key = "title") {
                 PageTitle(stringResource(R.string.journal)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(
+                        SpringIconButton(
                             onClick = { showFilterSheet = true },
                             modifier = Modifier.size(48.dp).background(
                                 if (hasFilters) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -106,7 +109,7 @@ fun JournalScreen(
                                 tint = if (hasFilters) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        IconButton(
+                        SpringIconButton(
                             onClick = onOpenSearch,
                             modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
                         ) {
@@ -124,9 +127,13 @@ fun JournalScreen(
                         filterTag?.let { add("#$it" to { filterTag = null }) }
                     }
                     FlowRowCompat(chips) { (label, clear) ->
+                        val source = remember { MutableInteractionSource() }
+                        val tap = rememberKeyTap()
                         InputChip(
                             selected = true,
-                            onClick = clear,
+                            interactionSource = source,
+                            modifier = Modifier.pressScale(source, 0.92f),
+                            onClick = { tap(); clear() },
                             label = { Text(label) },
                             trailingIcon = { Icon(Icons.Rounded.Close, "Remove filter", Modifier.size(16.dp)) },
                         )
@@ -142,7 +149,7 @@ fun JournalScreen(
                     val bg = if (isSevere) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer
                     val fg = if (isSevere) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer
                     Surface(
-                        Modifier.fillMaxWidth().clickable { onOpenInteractions() },
+                        Modifier.fillMaxWidth().cardAction { onOpenInteractions() },
                         shape = RoundedCornerShape(24.dp),
                         color = bg,
                         contentColor = fg,
@@ -177,7 +184,9 @@ fun JournalScreen(
                         icon = Icons.Rounded.Add,
                         onClick = { onOpenQuickLog(null) },
                     ) {
-                        TabletkaArt(stateKey = state.doses.size)
+                        CompositionLocalProvider(LocalScrolling provides list.isScrollInProgress) {
+                            TabletkaArt(stateKey = state.doses.size, running = !obscured && !showFilterSheet)
+                        }
                     }
                 } else {
                     ActiveNowHeroCard(
@@ -204,23 +213,28 @@ fun JournalScreen(
                                     style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.primary,
                                 )
-                                TextButton(onClick = onOpenMyMeds) { Text("Manage") }
+                                SpringTextButton(onClick = onOpenMyMeds) { Text("Manage") }
                             }
                             todayAdherence.slots.forEach { slot ->
+                                val fill by animateColorAsState(
+                                    if (slot.isTaken) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    MaterialTheme.motionScheme.defaultEffectsSpec(), label = "medication status",
+                                )
                                 Row(
                                     Modifier.fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(if (slot.isTaken) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                        .clickable(enabled = !slot.isTaken) { onCheckOffMed(slot.item, slot.slotMinutes) }
+                                        .background(fill)
+                                        .cardAction(enabled = !slot.isTaken) { onCheckOffMed(slot.item, slot.slotMinutes) }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Icon(
-                                        if (slot.isTaken) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                        null,
-                                        tint = if (slot.isTaken) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    val ink = if (slot.isTaken) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    CompositionLocalProvider(LocalContentColor provides ink) {
+                                        StateIcon(if (slot.isTaken) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked)
+                                    }
                                     Column(Modifier.weight(1f)) {
                                         Text(slot.item.substance, style = MaterialTheme.typography.titleSmallEmphasized)
                                         Text(
@@ -294,7 +308,7 @@ fun JournalScreen(
                         itemsIndexed(grouped, key = { _, e -> "grp_${e.key}" }) { idx, (name, list) ->
                             val latest = list.maxByOrNull { it.timestampMs }
                             Surface(
-                                Modifier.fillMaxWidth().clickable { latest?.let { onOpenEntry(it.id) } },
+                                Modifier.animateItem().fillMaxWidth().cardAction { latest?.let { onOpenEntry(it.id) } },
                                 shape = groupShape(idx, grouped.size),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                             ) {
@@ -331,33 +345,36 @@ fun JournalScreen(
     }
 
     if (showFilterSheet) {
+        val availableSubstances = remember(state.doses) { state.doses.map { it.substance }.distinct().sorted() }
+        val availableCategories = remember(availableSubstances, state.summaries) { availableSubstances.map { categoryFor(it).displayName }.distinct().sorted() }
+        val availableTags = remember(state.doses) { state.doses.flatMap { it.tags }.distinct().sorted() }
         DetailSheet("Filter journal", { showFilterSheet = false }) {
             if (availableSubstances.isEmpty()) {
                 Text("Log entries first to filter by substance, class, or tag.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Text("Substance", style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRowCompat(availableSubstances.take(24)) { sub ->
-                    FilterChip(filterSubstance == sub, { filterSubstance = if (filterSubstance == sub) null else sub }, { Text(sub) })
+                    SpringFilterChip(filterSubstance == sub, { filterSubstance = if (filterSubstance == sub) null else sub }, { Text(sub) })
                 }
                 Text("Class", style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRowCompat(availableCategories) { cat ->
-                    FilterChip(filterCategory == cat, { filterCategory = if (filterCategory == cat) null else cat }, { Text(cat) })
+                    SpringFilterChip(filterCategory == cat, { filterCategory = if (filterCategory == cat) null else cat }, { Text(cat) })
                 }
                 if (availableTags.isNotEmpty()) {
                     Text("Tag", style = MaterialTheme.typography.titleSmallEmphasized)
                     FlowRowCompat(availableTags.take(20)) { tag ->
-                        FilterChip(filterTag == tag, { filterTag = if (filterTag == tag) null else tag }, { Text("#$tag") })
+                        SpringFilterChip(filterTag == tag, { filterTag = if (filterTag == tag) null else tag }, { Text("#$tag") })
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (hasFilters) {
-                        OutlinedButton({
+                        SpringOutlinedButton({
                             filterSubstance = null; filterCategory = null; filterTag = null
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Text("Clear all")
                         }
                     }
-                    Button({ showFilterSheet = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) {
+                    SpringButton({ showFilterSheet = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text("Done")
                     }
                 }
@@ -407,10 +424,9 @@ private fun ActiveNowHeroCard(
                     )
                 }
             }
-            Button(
+            SpringButton(
                 onClick = onLogDose,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.buttonColors(colors.onPrimaryContainer, colors.primaryContainer),
             ) {
                 Icon(Icons.Rounded.Add, null)
@@ -422,7 +438,7 @@ private fun ActiveNowHeroCard(
 }
 
 @Composable
-private fun SessionRowCard(
+private fun LazyItemScope.SessionRowCard(
     session: Session,
     shape: RoundedCornerShape,
     categoryFor: (String) -> SubstanceCategory,
@@ -431,7 +447,8 @@ private fun SessionRowCard(
 ) {
     val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
     val uniqueSubs = remember(session.doses) { session.doses.map { it.substance }.distinct() }
-    val series = remember(session.id, session.doses) {
+    val series = remember(session.id, session.doses, session.isMaintenance) {
+        if (session.isMaintenance) return@remember emptyList()
         val start = session.startDateMs
         val end = maxOf(session.lastDoseDateMs + 4L * 3_600_000L, start + 6L * 3_600_000L)
         session.doses.groupBy { it.substance }.entries.take(3).map { (sub, list) ->
@@ -445,7 +462,7 @@ private fun SessionRowCard(
         }
     }
 
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.animateItem().fillMaxWidth().cardAction(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (session.isMaintenance) {
@@ -485,7 +502,7 @@ private fun SessionRowCard(
 }
 
 @Composable
-private fun TimelineBubbleRow(
+private fun LazyItemScope.TimelineBubbleRow(
     dose: DoseEntry,
     category: SubstanceCategory,
     shape: RoundedCornerShape,
@@ -493,7 +510,7 @@ private fun TimelineBubbleRow(
 ) {
     val timeFmt = remember { SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()) }
     val col = Color(SubstanceColorEngine.argbFor(dose.substance, category))
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.animateItem().fillMaxWidth().cardAction(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.width(78.dp), horizontalAlignment = Alignment.End) {
                 Text(timeFmt.format(Date(dose.timestampMs)), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,7 +1,6 @@
 package xyz.draumaz.tabletka
 
 import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
@@ -67,6 +66,7 @@ fun App(
     // QuickLog sheet state
     var showQuickLog by remember { mutableStateOf(false) }
     var qlSubstance by remember { mutableStateOf<String?>(null) }
+    var qlTimestampMs by remember { mutableStateOf<Long?>(null) }
     var qlAmount by remember { mutableStateOf<Double?>(null) }
     var qlUnit by remember { mutableStateOf<String?>(null) }
     var qlRoute by remember { mutableStateOf<RouteOfAdministration?>(null) }
@@ -129,6 +129,7 @@ fun App(
             is DeepLinkTarget.Insight -> InsightRoute.entries.firstOrNull { it.name.equals(target.id, true) }?.let { subScreen = SubScreen.InsightView(it) }
             is DeepLinkTarget.QuickLog -> {
                 qlSubstance = target.substance
+                qlTimestampMs = target.timestampMs
                 qlAmount = target.amount
                 qlUnit = target.unit
                 qlRoute = target.route
@@ -164,11 +165,9 @@ fun App(
         listOf("journal", "tools", "insights", "settings").mapNotNull { allDestinations[it] }
     }
 
-    // Back closes active sub-screen before returning to Home tab
-    BackHandler(subScreen != null) { subScreen = null }
-
     fun openQuickLog(substance: String? = null, route: RouteOfAdministration? = null) {
         qlSubstance = substance
+        qlTimestampMs = null
         qlAmount = null
         qlUnit = null
         qlRoute = route
@@ -184,15 +183,15 @@ fun App(
     val categoryFor: (String) -> SubstanceCategory = { name -> repository?.categoryFor(name) ?: SubstanceCategory.OTHER }
     val halfLifeFor: (String) -> Double? = { name -> repository?.halfLifeFor(name) }
 
-    DraumazShell(
+    val visibleTab = tabs.firstOrNull { it.key == selectedTab }?.key ?: tabs.first().key
+    val onboarding = repository != null && state.catalogReady && !state.profile.onboardingDone && !state.isDecoyActive
+    RoutedShell(
         destinations = tabs,
-        selectedTab = selectedTab,
+        selectedTab = visibleTab,
         onSelectTab = { selectedTab = it; subScreen = null },
         messages = messages,
-        showNav = subScreen == null,
-        handleBackToHome = subScreen == null,
-    ) { key ->
-        val activeSub = subScreen
+        detail = subScreen,
+    ) { key, activeSub ->
         if (activeSub != null && repository != null) {
             when (activeSub) {
                 is SubScreen.SearchView -> LibraryScreen(
@@ -242,7 +241,9 @@ fun App(
                             },
                         )
                     } else {
-                        subScreen = null
+                        LaunchedEffect(activeSub) {
+                            if (subScreen == activeSub) subScreen = null
+                        }
                     }
                 }
                 is SubScreen.EntryView -> {
@@ -256,14 +257,25 @@ fun App(
                             onOpenSubstance = { subScreen = SubScreen.SubstanceView(it) },
                         )
                     } else {
-                        subScreen = null
+                        LaunchedEffect(activeSub) {
+                            if (subScreen == activeSub) subScreen = null
+                        }
                     }
                 }
                 is SubScreen.SubstanceView -> {
-                    val detail = remember(activeSub.name, state.customSubstances) {
-                        repository.resolveSubstanceDetail(activeSub.name)
+                    // Cold detail lookups read several SQLite tables. Keep them off the entry animation.
+                    val profileId = state.activeProfile.id
+                    var loading by remember(profileId) { mutableStateOf(true) }
+                    var result by remember(profileId) { mutableStateOf<SubstanceDetail?>(null) }
+                    LaunchedEffect(activeSub.name, profileId, state.catalogReady, state.customSubstances) {
+                        if (!state.catalogReady) return@LaunchedEffect
+                        result = withContext(Dispatchers.IO) { repository.resolveSubstanceDetail(activeSub.name) }
+                        loading = false
                     }
-                    if (detail != null) {
+                    val detail = result
+                    if (loading) {
+                        ToolFrame(activeSub.name, { subScreen = null }) { LinearProgressIndicator() }
+                    } else if (detail != null) {
                         SubstanceDetailScreen(
                             detail = detail,
                             isFavorite = detail.summary.canonicalName in state.favorites,
@@ -390,6 +402,8 @@ fun App(
                     onOpenEntry = { subScreen = SubScreen.EntryView(it) },
                     onOpenInteractions = { subScreen = SubScreen.ToolView(ToolRoute.INTERACTIONS) },
                     onCheckOffMed = { item, slot -> repository?.checkOffMedSlot(item, slot) },
+                    obscured = visibleTab != key || subScreen != null || showQuickLog ||
+                        showCustomFromQl != null || encryptedImportDraft != null || onboarding,
                     onOpenMyMeds = { subScreen = SubScreen.ToolView(ToolRoute.MY_MEDS) },
                 )
                 "library" -> if (repository != null) {
@@ -435,6 +449,7 @@ fun App(
         QuickLogSheet(
             state = state,
             prefillSubstance = qlSubstance,
+            prefillTimestampMs = qlTimestampMs,
             prefillAmount = qlAmount,
             prefillUnit = qlUnit,
             prefillRoute = qlRoute,
@@ -474,7 +489,7 @@ fun App(
                 title = { Text("Decrypt backup") },
                 text = { OutlinedTextField(pass, { pass = it }, label = { Text("Backup passphrase") }, singleLine = true) },
                 confirmButton = {
-                    TextButton({
+                    SpringTextButton({
                         scope.launch {
                             val res = repository.importRawText(raw, replace = pendingImportReplace, passphrase = pass)
                             encryptedImportDraft = null
@@ -482,12 +497,12 @@ fun App(
                         }
                     }) { Text("Unlock & import") }
                 },
-                dismissButton = { TextButton({ encryptedImportDraft = null }) { Text("Cancel") } },
+                dismissButton = { SpringTextButton({ encryptedImportDraft = null }) { Text("Cancel") } },
             )
         }
     }
 
-    if (repository != null && state.catalogReady && !state.profile.onboardingDone && !state.isDecoyActive) {
+    if (onboarding) {
         OnboardingSheet(
             profile = state.profile,
             onComplete = repository::updateProfile,

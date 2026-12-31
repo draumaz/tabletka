@@ -29,4 +29,4 @@ python3 tools/build_catalog.py --verify
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
 
-Use an explicit disposable emulator serial for any adb install/input; never assume a connected physical phone is a test target.
+The owner's live Android devices and emulators are both approved for ADB installs and testing. Use `adb devices -l` to identify the intended target and `adb -s <serial>` for device commands. Prefer in-place updates to preserve local data. Confirm before uninstalling or clearing app data unless the owner has already authorized that step.

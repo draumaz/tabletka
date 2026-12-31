@@ -1,14 +1,15 @@
 package xyz.draumaz.tabletka.design
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -276,13 +277,17 @@ fun BarSeriesChart(
 ) {
     val maxVal = bars.maxOfOrNull { it.second }?.coerceAtLeast(1f) ?: 1f
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val heights = bars.map { (_, value) ->
+        animateFloatAsState((value / maxVal).coerceIn(0f, 1f),
+            MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bar height")
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(Modifier.fillMaxWidth().height(110.dp)) {
             if (bars.isEmpty()) return@Canvas
             val gap = 4.dp.toPx()
             val barW = ((size.width - gap * (bars.size - 1)) / bars.size).coerceAtLeast(2f)
             bars.forEachIndexed { idx, (_, v) ->
-                val frac = (v / maxVal).coerceIn(0f, 1f)
+                val frac = heights[idx].value.coerceIn(0f, 1f)
                 val bh = (size.height * frac).coerceAtLeast(if (v > 0f) 4.dp.toPx() else 2.dp.toPx())
                 drawRoundRect(
                     color = if (v > 0f) color else muted.copy(alpha = 0.16f),
@@ -340,6 +345,8 @@ fun AdherenceMonthGrid(
                         val cal = Calendar.getInstance().apply { timeInMillis = d.dayStartMs + 12L * 3_600_000L }
                         val num = cal.get(Calendar.DAY_OF_MONTH)
                         val selected = selectedDayMs == d.dayStartMs
+                        val corner by animateDpAsState(if (selected) 36.dp else 12.dp,
+                            MaterialTheme.motionScheme.fastSpatialSpec(), label = "day selection")
                         val textInk = when (d.state) {
                             DayAdherenceState.COMPLETE -> colors.onPrimary
                             DayAdherenceState.PARTIAL -> colors.onTertiaryContainer
@@ -348,9 +355,9 @@ fun AdherenceMonthGrid(
                         }
                         Box(
                             Modifier.weight(1f).aspectRatio(1f)
-                                .clip(if (selected) CircleShape else RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(corner))
                                 .background(fillFor(d.state))
-                                .clickable { onSelectDay(d) },
+                                .cardAction(pressedScale = 0.9f) { onSelectDay(d) },
                             contentAlignment = Alignment.Center,
                         ) {
                             if (d.morningState != null && d.eveningState != null) {

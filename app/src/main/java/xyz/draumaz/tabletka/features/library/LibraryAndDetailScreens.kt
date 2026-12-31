@@ -1,7 +1,9 @@
 package xyz.draumaz.tabletka.features.library
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -12,19 +14,20 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.UUID
 import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
 import xyz.draumaz.tabletka.features.journal.FlowRowCompat
-import java.util.UUID
 
 @Composable
 fun LibraryScreen(
@@ -40,9 +43,14 @@ fun LibraryScreen(
     onSaveCustomUnit: (CustomUnitPreset) -> Unit = {},
     onDeleteCustomUnit: (String) -> Unit = {},
 ) {
-    var query by remember { mutableStateOf("") }
-    var searchScope by remember { mutableIntStateOf(0) } // 0=Library, 1=Journal
-    var selectedFamily by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val finishTyping = rememberFinishTyping()
+    fun chooseSubstance(name: String) {
+        finishTyping()
+        onOpenSubstance(name)
+    }
+    var searchScope by rememberSaveable { mutableIntStateOf(0) } // 0=Library, 1=Journal
+    var selectedFamily by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreateCustom by remember { mutableStateOf(false) }
     var showCustomUnits by remember { mutableStateOf(false) }
 
@@ -53,15 +61,17 @@ fun LibraryScreen(
         base.groupBy { it.category.familyGroup }.entries.sortedByDescending { it.value.size }
     }
 
-    val results = remember(query, selectedFamily, state.summaries, state.profile.libraryMode) {
+    val searchJournal = query.isNotBlank() && searchScope == 1
+    val results = remember(query, selectedFamily, searchJournal, state.summaries, state.profile.libraryMode) {
+        if (searchJournal || (query.isBlank() && selectedFamily == null)) return@remember emptyList()
         val source = if (selectedFamily != null) {
             state.summaries.filter { it.category.familyGroup == selectedFamily }
         } else state.summaries
         SearchEngine.search(query, source, state.profile.libraryMode, limit = 80)
     }
 
-    val journalMatches = remember(query, state.doses) {
-        if (query.isBlank()) emptyList()
+    val journalMatches = remember(query, searchJournal, state.doses) {
+        if (!searchJournal) emptyList()
         else state.doses.filter {
             it.substance.contains(query, true) ||
                 it.notes.orEmpty().contains(query, true) ||
@@ -77,28 +87,18 @@ fun LibraryScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    if (onBack != null) SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
                         if (selectedFamily != null) selectedFamily!! else stringResource(R.string.library),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.displaySmallEmphasized,
                     )
-                    IconButton({ showCreateCustom = true }) { Icon(Icons.Rounded.Add, "Add custom") }
+                    SpringIconButton({ finishTyping(); showCreateCustom = true }) { Icon(Icons.Rounded.Add, "Add custom") }
                 }
             }
 
             item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search ${state.summaries.size} substances, brands, aliases…") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Rounded.Close, "Clear") }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                ItemSearchField(query, { query = it }, "Search ${state.summaries.size} substances, brands, aliases…")
             }
 
             item {
@@ -111,7 +111,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (query.isNotBlank() && searchScope == 1) {
+            if (searchJournal) {
                 if (journalMatches.isEmpty()) {
                     item {
                         Text("No journal entries match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -119,7 +119,7 @@ fun LibraryScreen(
                 } else {
                     itemsIndexed(journalMatches, key = { _, d -> d.id }) { idx, d ->
                         Surface(
-                            Modifier.fillMaxWidth().clickable { onOpenEntry(d.id) },
+                            Modifier.animateItem().fillMaxWidth().cardAction { finishTyping(); onOpenEntry(d.id) },
                             shape = groupShape(idx, journalMatches.size),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
@@ -137,7 +137,7 @@ fun LibraryScreen(
                     item {
                         SectionTitle("Favorites")
                         FlowRowCompat(state.favorites.toList()) { name ->
-                            AssistChip(onClick = { onOpenSubstance(name) }, label = { Text(name) }, leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(16.dp)) })
+                            SpringAssistChip(onClick = { chooseSubstance(name) }, label = { Text(name) }, leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(16.dp)) })
                         }
                     }
                 }
@@ -147,7 +147,7 @@ fun LibraryScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             state.customSubstances.forEachIndexed { idx, c ->
                                 Surface(
-                                    Modifier.fillMaxWidth().clickable { onOpenSubstance(c.name) },
+                                    Modifier.fillMaxWidth().cardAction { chooseSubstance(c.name) },
                                     shape = groupShape(idx, state.customSubstances.size),
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                 ) {
@@ -156,7 +156,7 @@ fun LibraryScreen(
                                         detail = "${c.category.displayName} · ${c.unit}",
                                         leading = { BadgeIcon(Icons.Rounded.EditNote, Tone.Tertiary) },
                                         trailing = {
-                                            IconButton({ onDeleteCustom(c.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
+                                            SpringIconButton({ onDeleteCustom(c.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
                                         },
                                     )
                                 }
@@ -179,7 +179,7 @@ fun LibraryScreen(
                 item { SectionTitle("Browse by class") }
                 itemsIndexed(families, key = { _, e -> e.key }) { idx, (fam, list) ->
                     Surface(
-                        Modifier.fillMaxWidth().clickable { selectedFamily = fam },
+                        Modifier.fillMaxWidth().cardAction { selectedFamily = fam },
                         shape = groupShape(idx, families.size),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -199,7 +199,7 @@ fun LibraryScreen(
             } else {
                 if (selectedFamily != null && query.isBlank()) {
                     item {
-                        TextButton({ selectedFamily = null }) {
+                        SpringTextButton({ selectedFamily = null }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("All classes")
@@ -208,9 +208,9 @@ fun LibraryScreen(
                 }
                 itemsIndexed(results, key = { _, s -> "${s.id}_${s.normName}" }) { idx, s ->
                     Surface(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.animateItem().fillMaxWidth().cardAction {
                             if (query.isNotBlank()) onAddRecentSearch(query)
-                            onOpenSubstance(s.canonicalName)
+                            chooseSubstance(s.canonicalName)
                         },
                         shape = groupShape(idx, results.size),
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -280,10 +280,10 @@ fun CustomUnitsSheet(
             OutlinedTextField(amountText, { amountText = it }, Modifier.weight(1f), label = { Text("Amount per unit") }, singleLine = true)
             OutlinedTextField(baseUnit, { baseUnit = it }, Modifier.width(100.dp), label = { Text("Base unit") }, singleLine = true)
         }
-        Button(
+        SpringButton(
             onClick = {
-                val amt = amountText.toDoubleOrNull() ?: return@Button
-                if (substance.isBlank() || label.isBlank() || amt <= 0.0) return@Button
+                val amt = amountText.toDoubleOrNull() ?: return@SpringButton
+                if (substance.isBlank() || label.isBlank() || amt <= 0.0) return@SpringButton
                 onSave(
                     CustomUnitPreset(
                         substanceName = substance.trim(),
@@ -295,7 +295,6 @@ fun CustomUnitsSheet(
                 substance = ""; label = ""; amountText = ""
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shapes = ButtonDefaults.shapes(),
         ) { Text("Add custom unit") }
 
         if (units.isNotEmpty()) {
@@ -311,7 +310,7 @@ fun CustomUnitsSheet(
                             Text("1 ${u.label} = ${u.amountPerUnit.doseFormatted()} ${u.unit}", style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"))
                             Text(u.substanceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton({ onDelete(u.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete unit") }
+                        SpringIconButton({ onDelete(u.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete unit") }
                     }
                 }
             }
@@ -353,12 +352,12 @@ fun SubstanceDetailScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(detail.summary.displayName, Modifier.weight(1f), style = MaterialTheme.typography.headlineMediumEmphasized)
-                    IconButton(onToggleFavorite) {
-                        Icon(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite")
+                    SpringIconButton(onToggleFavorite) {
+                        StateIcon(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite")
                     }
-                    IconButton({ showPersonalize = true }) { Icon(Icons.Rounded.Tune, "Personalize") }
+                    SpringIconButton({ showPersonalize = true }) { Icon(Icons.Rounded.Tune, "Personalize") }
                 }
             }
 
@@ -381,10 +380,9 @@ fun SubstanceDetailScreen(
             }
 
             item {
-                Button(
+                SpringButton(
                     onClick = { onLogSubstance(detail.summary.canonicalName, selectedRoute) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(Icons.Rounded.Add, null)
                     Spacer(Modifier.width(8.dp))
@@ -411,7 +409,7 @@ fun SubstanceDetailScreen(
             if (routes.size > 1) {
                 item {
                     FlowRowCompat(routes) { r ->
-                        FilterChip(selectedRoute == r, { selectedRoute = r }, { Text(r.displayName) })
+                        SpringFilterChip(selectedRoute == r, { selectedRoute = r }, { Text(r.displayName) })
                     }
                 }
             }
@@ -424,7 +422,7 @@ fun SubstanceDetailScreen(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Dose ranges (${selectedRoute.displayName})", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
                                 if (allRouteDoseSources.size > 1) {
-                                    TextButton({ showSourcesSheet = true }) { Text("Compare (${allRouteDoseSources.size})") }
+                                    SpringTextButton({ showSourcesSheet = true }) { Text("Compare (${allRouteDoseSources.size})") }
                                 }
                             }
                             DoseLadderBar(preferredDose)
@@ -485,11 +483,11 @@ fun SubstanceDetailScreen(
             // Pharmacology / PK / Bindings (foldable for Simple tier)
             if (detail.halfLife != null || pk != null || detail.bindings.isNotEmpty() || detail.activeMetabolites.isNotEmpty()) {
                 item {
-                    Surface(Modifier.fillMaxWidth().clickable { expandPk = !expandPk }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(Modifier.fillMaxWidth().cardAction { expandPk = !expandPk }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Pharmacology & kinetics", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
-                                Icon(if (expandPk) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                                DisclosureArrow(expandPk)
                             }
                             if (expandPk) {
                                 val pkStats = buildList {
@@ -538,11 +536,11 @@ fun SubstanceDetailScreen(
             // Chemistry (foldable)
             if (detail.formula != null || detail.molecularWeight != null || detail.cas != null || detail.pubchemCid != null) {
                 item {
-                    Surface(Modifier.fillMaxWidth().clickable { expandChem = !expandChem }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(Modifier.fillMaxWidth().cardAction { expandChem = !expandChem }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Chemistry & identifiers", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
-                                Icon(if (expandChem) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                                DisclosureArrow(expandChem)
                             }
                             if (expandChem) {
                                 detail.formula?.let { Text("Formula: $it", style = MaterialTheme.typography.bodySmall) }
@@ -637,7 +635,7 @@ fun CustomSubstanceSheet(
         OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Display label (optional)") }, singleLine = true)
         Text("Category", style = MaterialTheme.typography.labelLargeEmphasized)
         FlowRowCompat(SubstanceCategory.entries.take(12)) { c ->
-            FilterChip(category == c, { category = c }, { Text(c.displayName) })
+            SpringFilterChip(category == c, { category = c }, { Text(c.displayName) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Default unit") }, singleLine = true)
@@ -648,9 +646,9 @@ fun CustomSubstanceSheet(
             OutlinedTextField(commonMax, { commonMax = it }, Modifier.weight(1f), label = { Text("Common max") }, singleLine = true)
         }
         OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Personal notes") }, minLines = 2)
-        Button(
+        SpringButton(
             onClick = {
-                if (name.isBlank()) return@Button
+                if (name.isBlank()) return@SpringButton
                 val dr = if (commonMin.toDoubleOrNull() != null || commonMax.toDoubleOrNull() != null) {
                     DoseRange(unit = unit, commonMin = commonMin.toDoubleOrNull(), commonMax = commonMax.toDoubleOrNull(), sourceSlug = "custom")
                 } else existing?.doseRange
@@ -669,7 +667,13 @@ fun CustomSubstanceSheet(
                 )
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shapes = ButtonDefaults.shapes(),
         ) { Text("Save") }
     }
+}
+
+@Composable
+private fun DisclosureArrow(expanded: Boolean) {
+    val angle by animateFloatAsState(if (expanded) 180f else 0f,
+        MaterialTheme.motionScheme.fastSpatialSpec(), label = "disclosure")
+    Icon(Icons.Rounded.ExpandMore, null, Modifier.graphicsLayer { rotationZ = angle })
 }
