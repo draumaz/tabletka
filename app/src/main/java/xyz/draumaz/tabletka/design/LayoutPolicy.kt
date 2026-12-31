@@ -1,5 +1,6 @@
 package xyz.draumaz.tabletka.design
 
+import java.util.UUID
 import kotlin.math.roundToInt
 
 // Units are dp, relative to the safe content area. First is measured from layout start.
@@ -18,9 +19,15 @@ internal fun splitFor(width: Float, height: Float, fold: Fold? = null): Split? {
     return Split(width / 2, 0f, false)
 }
 
-/** Physical sign of incoming travel. Detail replacements push, returning to a tab pops. */
-internal fun pageDirection(from: Int, to: Int, fromDetail: Boolean, toDetail: Boolean, rtl: Boolean): Int {
-    val forward = toDetail || (!fromDetail && to > from)
+/** A visit owns its scroll and input state until it is popped, even for repeated routes. */
+internal class DetailPage<T : Any>(val screen: T, val parent: DetailPage<T>? = null) {
+    val stateKey = UUID.randomUUID().toString()
+    val depth: Int = (parent?.depth ?: 0) + 1
+}
+
+/** Physical sign of incoming travel. Popping a nested detail also travels backward. */
+internal fun pageDirection(from: Int, to: Int, fromDepth: Int, toDepth: Int, rtl: Boolean): Int {
+    val forward = if (fromDepth == 0 && toDepth == 0) to > from else toDepth >= fromDepth
     return if (forward != rtl) 1 else -1
 }
 

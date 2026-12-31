@@ -30,12 +30,25 @@ class LayoutPolicyTest {
     @Test fun pageTravelMirrorsTabOrderAndDetailDepth() {
         for (rtl in listOf(false, true)) {
             val forward = if (rtl) -1 else 1
-            assertEquals(forward, pageDirection(0, 3, false, false, rtl))
-            assertEquals(-forward, pageDirection(3, 0, false, false, rtl))
-            assertEquals(forward, pageDirection(2, 2, false, true, rtl))
-            assertEquals(forward, pageDirection(2, 2, true, true, rtl))
-            assertEquals(-forward, pageDirection(2, 2, true, false, rtl))
+            assertEquals(forward, pageDirection(0, 3, 0, 0, rtl))
+            assertEquals(-forward, pageDirection(3, 0, 0, 0, rtl))
+            assertEquals(forward, pageDirection(2, 2, 0, 1, rtl))
+            assertEquals(forward, pageDirection(2, 2, 1, 2, rtl))
+            assertEquals(-forward, pageDirection(2, 2, 2, 1, rtl))
+            assertEquals(-forward, pageDirection(2, 2, 1, 0, rtl))
         }
+    }
+
+    @Test fun backRetainsTheExactPreviousVisitAndNewVisitsHaveIndependentState() {
+        val library = DetailPage("Library")
+        val entry = DetailPage("Entry", library)
+        val info = DetailPage("Info", entry)
+        val preview = info.parent
+        assertEquals(3, info.depth)
+        assertSame(entry, preview)
+        assertSame(library, preview?.parent)
+        assertNull(library.parent)
+        assertNotEquals(entry.stateKey, DetailPage("Entry", library).stateKey)
     }
 
     @Test fun interruptedSpringsLeaveRoomForEveryTab() {

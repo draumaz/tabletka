@@ -36,7 +36,7 @@ Destination("history", stringResource(R.string.history), Icons.Rounded.History),
 "history" -> HistoryPage(history, onOpen = openEntry)
 ```
 
-The first destination is the root. A detail page belongs under its owning tab. The pill selects peer sections, so leave one-off actions such as Create, Retry and Delete inside the current screen. Nest a detail Back handler after the shell handler, enabled only while the detail is showing. For an app that already owns a navigation stack, drive `FloatingNav` directly from its active top-level route and apply the shell's insets, overlay and list clearance. Keep one source of selection.
+The first destination is the root. Tabletka keeps the stable `journal` key for the Tabletka tab and its deep links. The pill selects peer sections, so leave one-off actions such as Create, Retry and Delete inside the current screen. Use `open` for a nested page and `navigateUp` to return to its parent. The shell previews that same parent during predictive Back. Use `rememberSaveable` for the small pieces of state that should survive a visit to a child page.
 
 ## Build a compact screen
 
@@ -139,15 +139,16 @@ Use a snackbar for a reversible operation. The host is already above the pill. P
 ## Check motion on a device or emulator
 
 1. Drag across the pill, reverse direction mid-spring, then hold still. Selection should follow the targets from touch-down. Repeat with five tabs, large text and RTL. Each icon should retain its spoken name when labels disappear.
-2. Scroll Journal, open a session, open an entry, then go Back. The journal should return to its previous position. Repeat with a rapid Back during entry. The outgoing page should ignore taps and disappear from accessibility traversal.
+2. Scroll the Tabletka tab, open a session, open an entry, then go Back twice. The session and journal should each return to their previous position. Repeat with a rapid Back during entry. The outgoing page should ignore taps and disappear from accessibility traversal.
 3. Fling the journal with the emblem visible. Its rotation should pause and resume from the same angle. Open Quick Log or filters to check that it pauses behind the sheet. Disable ambient motion and then try a system animator duration scale of zero.
 4. Compare cold and repeat opens of a substance, the pharmacology table and receptor search. Use a system trace to check the main thread for database reads and long frames. JVM tests cover direction and width limits. Frame timing needs a running app.
-5. With gesture navigation enabled, swipe inward from either edge of a detail. Hold halfway, reverse and release. The current screen should stay active with its edits intact. Complete a swipe to reveal the originating tab. From a secondary tab, preview Home. At Home, Android owns Back.
+5. Under **Tools → Substance library**, choose a class, scroll and open a substance. Swipe inward from either edge, hold halfway, reverse and release. The substance should stay open. Complete a swipe to reveal the same class at the same position. Back should then reveal the library, Tools and finally Tabletka. On the first tab Android owns Back.
 6. Scroll a long list and a sheet behind the system gesture handle. Check that no solid strip cuts off the scrolling content and that the final item can settle above the controls. Repeat with the keyboard open.
 7. Tap a button, a chip, a switch and a row. Each completed action should give a single short key tap. A cancelled press or a disabled control should stay quiet. Repeat with app haptics off.
 8. In Quick Log, type and delete characters rapidly. The field should stay in place as matches change. Select a result or combination. The keyboard should close and the editor should appear. Clear the amount and type `0.050`. The draft should retain those digits. Dismiss the sheet without saving.
 9. Try **When → Exact date and time** with the clock and keyboard. Change the date, then cancel the outer dialog. The previous choice should remain selected. In a test profile, save a batch with an exact time and check that every entry has the same timestamp. Edit the time on one entry and check its amount and duration.
 10. On a device with a camera cutout, open Quick Log with an empty journal and select a Common entry without focusing search. Wait for the editor to expand, then leave it untouched for five seconds. The handle, heading and editor should stay still. Remove the draft item and repeat with the keyboard open.
+11. In **Interaction checker**, select a match outside the default list, then toggle a second chip. The keyboard should close, the first choice should remain removable and the results should expand below the chips. In **Adherence calendar**, tap a few dates in succession, then change months. Check the outline and detail card agree and that outgoing buttons ignore taps.
 
 ## State and ownership
 

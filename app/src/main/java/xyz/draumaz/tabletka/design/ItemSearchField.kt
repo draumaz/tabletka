@@ -37,7 +37,7 @@ internal fun rememberFinishTyping(): () -> Unit {
 @Composable
 internal fun ItemSearchField(
     query: String, onChange: (String) -> Unit,
-    placeholder: String = "Search substances, brands, aliases…",
+    placeholder: String = "Name, brand or alias",
     source: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val finishTyping = rememberFinishTyping()

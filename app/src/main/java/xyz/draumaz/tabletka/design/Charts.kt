@@ -1,15 +1,18 @@
 package xyz.draumaz.tabletka.design
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +26,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.domain.DoseLevel
@@ -332,8 +337,9 @@ fun AdherenceMonthGrid(
             }
         }
         if (days.isEmpty()) return@Column
-        val firstCal = Calendar.getInstance().apply { timeInMillis = days.first().dayStartMs + 12L * 3_600_000L }
-        val leadingBlanks = firstCal.get(Calendar.DAY_OF_WEEK) - 1
+        val leadingBlanks = remember(days.first().dayStartMs) {
+            Calendar.getInstance().apply { timeInMillis = days.first().dayStartMs }.get(Calendar.DAY_OF_WEEK) - 1
+        }
         val cells: List<DayAdherenceSummary?> = List(leadingBlanks) { null } + days
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -342,21 +348,31 @@ fun AdherenceMonthGrid(
                     if (d == null) {
                         Spacer(Modifier.weight(1f).aspectRatio(1f))
                     } else {
-                        val cal = Calendar.getInstance().apply { timeInMillis = d.dayStartMs + 12L * 3_600_000L }
-                        val num = cal.get(Calendar.DAY_OF_MONTH)
-                        val selected = selectedDayMs == d.dayStartMs
-                        val corner by animateDpAsState(if (selected) 36.dp else 12.dp,
+                        val num = remember(d.dayStartMs) {
+                            Calendar.getInstance().apply { timeInMillis = d.dayStartMs }.get(Calendar.DAY_OF_MONTH)
+                        }
+                        val isSelected = selectedDayMs == d.dayStartMs
+                        val corner by animateDpAsState(if (isSelected) 36.dp else 12.dp,
                             MaterialTheme.motionScheme.fastSpatialSpec(), label = "day selection")
+                        val shape = RoundedCornerShape(corner)
                         val textInk = when (d.state) {
                             DayAdherenceState.COMPLETE -> colors.onPrimary
                             DayAdherenceState.PARTIAL -> colors.onTertiaryContainer
                             DayAdherenceState.MISSED -> colors.onErrorContainer
                             else -> colors.onSurface
                         }
+                        val ink = if (d.state == DayAdherenceState.NONE || d.state == DayAdherenceState.FUTURE)
+                            colors.primary else textInk
+                        val outline by animateColorAsState(
+                            ink.copy(alpha = if (isSelected) 1f else 0f),
+                            MaterialTheme.motionScheme.fastEffectsSpec(), label = "day outline",
+                        )
                         Box(
                             Modifier.weight(1f).aspectRatio(1f)
-                                .clip(RoundedCornerShape(corner))
+                                .clip(shape)
                                 .background(fillFor(d.state))
+                                .border(2.dp, outline, shape)
+                                .semantics { selected = isSelected }
                                 .cardAction(pressedScale = 0.9f) { onSelectDay(d) },
                             contentAlignment = Alignment.Center,
                         ) {

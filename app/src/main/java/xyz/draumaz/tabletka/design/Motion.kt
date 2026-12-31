@@ -7,15 +7,19 @@ import androidx.compose.ui.semantics.semantics
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -160,6 +164,31 @@ internal fun SpringAssistChip(
         modifier = Modifier.pressScale(source, 0.92f).then(modifier),
         label = label, leadingIcon = leadingIcon,
     )
+}
+
+/** Expand below a stable control and retire the old actions as soon as the selection changes. */
+@Composable
+internal fun <T : Any> AnimatedSection(
+    value: T?,
+    label: String,
+    contentKey: (T) -> Any = { Unit },
+    content: @Composable (T) -> Unit,
+) {
+    AnimatedContent(
+        targetState = value,
+        contentKey = { it?.let(contentKey) },
+        transitionSpec = {
+            (fadeIn(tween(150, delayMillis = 45)) togetherWith fadeOut(tween(90)))
+                .using(SizeTransform { _, _ -> spring(1f, 500f) })
+        },
+        contentAlignment = Alignment.TopStart,
+        label = label,
+    ) { item ->
+        // Keep the same content while typing. Only a new section or day fades in.
+        Box(Modifier.fillMaxWidth().inactiveIf(item != value).animateContentSize(spring(1f, 500f))) {
+            if (item != null) content(item)
+        }
+    }
 }
 
 /** A single accessible label stays in place while the glyphs exchange. */

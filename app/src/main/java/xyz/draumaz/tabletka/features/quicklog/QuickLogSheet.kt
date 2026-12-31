@@ -30,6 +30,7 @@ import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
 import xyz.draumaz.tabletka.features.journal.FlowRowCompat
+import xyz.draumaz.tabletka.features.journal.MealChips
 
 private class Pick(
     val name: String,
@@ -390,11 +391,7 @@ fun QuickLogSheet(
                         EntryTimeButton(entryTime) { entryTime = it }
                         if (staged.any { it.route == RouteOfAdministration.ORAL }) {
                             Text("Meal", style = MaterialTheme.typography.labelLargeEmphasized)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                MealState.entries.forEach { m ->
-                                    SpringFilterChip(meal == m, { meal = if (meal == m) null else m }, { Text(m.displayName) })
-                                }
-                            }
+                            MealChips(meal) { meal = it }
                         }
                         OutlinedTextField(tagsText, { tagsText = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
 

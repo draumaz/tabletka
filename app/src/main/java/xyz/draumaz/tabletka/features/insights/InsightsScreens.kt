@@ -212,7 +212,8 @@ fun AdherenceScreen(state: JournalState, onCheckOffSlot: (DailyDoseItem, Int) ->
             )
         }
     }
-    var selected by remember(monthDays) { mutableStateOf<DayAdherenceSummary?>(null) }
+    var selectedDay by remember(monthOffset) { mutableStateOf<Long?>(null) }
+    val selected = monthDays.firstOrNull { it.dayStartMs == selectedDay }
     val monthLabel = remember(monthOffset) {
         val c = Calendar.getInstance().apply { add(Calendar.MONTH, monthOffset) }
         SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(c.time)
@@ -237,18 +238,16 @@ fun AdherenceScreen(state: JournalState, onCheckOffSlot: (DailyDoseItem, Int) ->
                 transitionSpec = {
                     val forward = targetState.first().dayStartMs > initialState.first().dayStartMs
                     val sign = if (forward != rtl) 1 else -1
-                    (slideInHorizontally(motion.defaultSpatialSpec()) { sign * it / 5 } +
-                        fadeIn(motion.defaultEffectsSpec())) togetherWith
-                        (slideOutHorizontally(motion.defaultSpatialSpec()) { -sign * it / 5 } +
-                            fadeOut(motion.fastEffectsSpec()))
+                    slideInHorizontally(motion.defaultSpatialSpec()) { sign * it } togetherWith
+                        slideOutHorizontally(motion.defaultSpatialSpec()) { -sign * it }
                 },
                 label = "calendar",
             ) { days ->
-                AdherenceMonthGrid(days, selected?.dayStartMs, { selected = it },
+                AdherenceMonthGrid(days, selectedDay, { selectedDay = it.dayStartMs },
                     Modifier.inactiveIf(days !== monthDays).padding(14.dp))
             }
         }
-        selected?.let { day ->
+        AnimatedSection(selected, "selected day", contentKey = { it.dayStartMs }) { day ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

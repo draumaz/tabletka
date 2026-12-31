@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,7 +50,7 @@ fun SessionDetailScreen(
     var editingNote by remember { mutableStateOf<SessionNote?>(null) }
     var showNewNote by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
-    var showBodyMode by remember { mutableStateOf(state.profile.timelineCurveMode) }
+    var showBodyMode by rememberSaveable(session.id) { mutableStateOf(state.profile.timelineCurveMode) }
 
     val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -395,16 +396,16 @@ fun EntryDetailScreen(
     onDelete: (String) -> Unit,
     onOpenSubstance: (String) -> Unit,
 ) {
-    var amountText by remember(entry.id) { mutableStateOf(if (entry.isUnknownDose) "" else entry.amount.editableAmount()) }
-    var unit by remember { mutableStateOf(entry.unit) }
-    var route by remember { mutableStateOf(entry.route) }
-    var notes by remember { mutableStateOf(entry.notes.orEmpty()) }
-    var tagsText by remember { mutableStateOf(entry.tags.joinToString(", ")) }
-    var isApprox by remember { mutableStateOf(entry.isApproximate) }
-    var isUnknown by remember { mutableStateOf(entry.isUnknownDose) }
-    var meal by remember { mutableStateOf(entry.meal) }
+    var amountText by rememberSaveable(entry.id) { mutableStateOf(if (entry.isUnknownDose) "" else entry.amount.editableAmount()) }
+    var unit by rememberSaveable(entry.id) { mutableStateOf(entry.unit) }
+    var route by rememberSaveable(entry.id) { mutableStateOf(entry.route) }
+    var notes by rememberSaveable(entry.id) { mutableStateOf(entry.notes.orEmpty()) }
+    var tagsText by rememberSaveable(entry.id) { mutableStateOf(entry.tags.joinToString(", ")) }
+    var isApprox by rememberSaveable(entry.id) { mutableStateOf(entry.isApproximate) }
+    var isUnknown by rememberSaveable(entry.id) { mutableStateOf(entry.isUnknownDose) }
+    var meal by rememberSaveable(entry.id) { mutableStateOf(entry.meal) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var entryTime by remember(entry.id, entry.timestampMs) { mutableStateOf(EntryTime.Exact(entry.timestampMs)) }
+    var timestampMs by rememberSaveable(entry.id, entry.timestampMs) { mutableLongStateOf(entry.timestampMs) }
     val amount = if (isUnknown) 0.0 else parseDraftAmount(amountText)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -421,7 +422,7 @@ fun EntryDetailScreen(
                 }
             }
             item {
-                EntryTimeButton(entryTime) { entryTime = it }
+                EntryTimeButton(EntryTime.Exact(timestampMs)) { timestampMs = it.timestampMs }
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -459,11 +460,7 @@ fun EntryDetailScreen(
             if (route == RouteOfAdministration.ORAL) {
                 item {
                     Text("Meal state", style = MaterialTheme.typography.titleSmallEmphasized)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MealState.entries.forEach { m ->
-                            SpringFilterChip(meal == m, { meal = if (meal == m) null else m }, { Text(m.displayName) })
-                        }
-                    }
+                    MealChips(meal) { meal = it }
                 }
             }
             item {
@@ -477,7 +474,7 @@ fun EntryDetailScreen(
                     onClick = {
                         if (amount == null) return@SpringButton
                         onSave(
-                            entry.movedTo(entryTime.timestampMs).copy(
+                            entry.movedTo(timestampMs).copy(
                                 amount = amount,
                                 unit = DoseQuantity.normalizeUnit(unit),
                                 route = route,
@@ -514,6 +511,14 @@ fun EntryDetailScreen(
             },
             dismissButton = { SpringTextButton({ confirmDelete = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+internal fun MealChips(meal: MealState?, onChange: (MealState?) -> Unit) {
+    FlowRowCompat(MealState.entries) { choice ->
+        val selected = meal == choice
+        SpringFilterChip(selected, { onChange(if (selected) null else choice) }, { Text(choice.displayName) })
     }
 }
 

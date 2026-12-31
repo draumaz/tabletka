@@ -32,7 +32,8 @@ import xyz.draumaz.tabletka.features.journal.FlowRowCompat
 @Composable
 fun LibraryScreen(
     state: JournalState,
-    initialSearchFocus: Boolean = false,
+    selectedFamily: String?,
+    onOpenFamily: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     onOpenSubstance: (String) -> Unit,
     onOpenEntry: (String) -> Unit,
@@ -50,11 +51,11 @@ fun LibraryScreen(
         onOpenSubstance(name)
     }
     var searchScope by rememberSaveable { mutableIntStateOf(0) } // 0=Library, 1=Journal
-    var selectedFamily by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreateCustom by remember { mutableStateOf(false) }
     var showCustomUnits by remember { mutableStateOf(false) }
 
-    val families = remember(state.summaries, state.profile.libraryMode) {
+    val families = remember(state.summaries, state.profile.libraryMode, selectedFamily) {
+        if (selectedFamily != null) return@remember emptyList()
         val base = if (state.profile.libraryMode == LibraryMode.MEDICAL) {
             state.summaries.filter { it.isApprovedMedicine || it.isCustom || it.category == SubstanceCategory.SUPPLEMENT }
         } else state.summaries
@@ -89,7 +90,7 @@ fun LibraryScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onBack != null) SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text(
-                        if (selectedFamily != null) selectedFamily!! else stringResource(R.string.library),
+                        selectedFamily ?: stringResource(R.string.library),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.displaySmallEmphasized,
                     )
@@ -98,7 +99,7 @@ fun LibraryScreen(
             }
 
             item {
-                ItemSearchField(query, { query = it }, "Search ${state.summaries.size} substances, brands, aliases…")
+                ItemSearchField(query, { query = it })
             }
 
             item {
@@ -179,7 +180,7 @@ fun LibraryScreen(
                 item { SectionTitle("Browse by class") }
                 itemsIndexed(families, key = { _, e -> e.key }) { idx, (fam, list) ->
                     Surface(
-                        Modifier.fillMaxWidth().cardAction { selectedFamily = fam },
+                        Modifier.fillMaxWidth().cardAction { finishTyping(); onOpenFamily(fam) },
                         shape = groupShape(idx, families.size),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -199,7 +200,7 @@ fun LibraryScreen(
             } else {
                 if (selectedFamily != null && query.isBlank()) {
                     item {
-                        SpringTextButton({ selectedFamily = null }) {
+                        SpringTextButton({ finishTyping(); onBack?.invoke() }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("All classes")

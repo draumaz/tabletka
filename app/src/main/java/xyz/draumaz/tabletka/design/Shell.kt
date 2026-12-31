@@ -4,11 +4,14 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,21 +73,28 @@ fun DraumazShell(
         showNav = showNav, handleBackToHome = handleBackToHome) { key, _ -> content(key) }
 }
 
-private data class Page<T>(val tab: String, val detail: T?)
+private data class Page<T : Any>(val tab: String, val detail: DetailPage<T>?) {
+    val depth get() = detail?.depth ?: 0
+}
 
 // The swipe seeks a linear timeline. Springs would finish most of their travel
 // in the first few pixels and can overshoot when the user holds the gesture.
-private const val BackMillis = 220
+private const val BackMillis = 260
 private fun <T> backTravel() = tween<T>(BackMillis, easing = LinearEasing)
 
-private fun backTransform(edge: Int): ContentTransform {
-    val direction = if (edge == BackEventCompat.EDGE_RIGHT) -1 else 1
-    val reveal = fadeIn(tween(160, delayMillis = 60, easing = LinearEasing)) +
-        scaleIn(backTravel(), 0.97f)
-    val leave = fadeOut(tween(170, easing = LinearEasing)) +
-        scaleOut(backTravel(), 0.93f) +
-        slideOutHorizontally(backTravel()) { direction * it / 10 }
-    return reveal togetherWith leave
+private fun detailTransform(direction: Int, opening: Boolean, seeking: Boolean): ContentTransform {
+    // One opaque page moves over its parent. The same geometry works in reverse
+    // for Up, a completed Back swipe and a cancelled gesture.
+    val easing = if (seeking) LinearEasing else FastOutSlowInEasing
+    val travel = tween<IntOffset>(BackMillis, easing = easing)
+    val dim = tween<Float>(BackMillis, easing = easing)
+    return if (opening) {
+        slideInHorizontally(travel) { direction * it } togetherWith
+            (slideOutHorizontally(travel) { -direction * it / 8 } + fadeOut(dim, targetAlpha = 0.72f))
+    } else {
+        (slideInHorizontally(travel) { direction * it / 8 } + fadeIn(dim, initialAlpha = 0.72f)) togetherWith
+            slideOutHorizontally(travel) { -direction * it }
+    }
 }
 
 // An exiting page stays composed for its animation, but its actions are no longer current.
@@ -100,7 +111,8 @@ internal fun <T : Any> RoutedShell(
     selectedTab: String,
     onSelectTab: (String) -> Unit,
     messages: SnackbarHostState,
-    detail: T?,
+    detail: DetailPage<T>?,
+    onPopDetail: () -> Unit = { onSelectTab(selectedTab) },
     showNav: Boolean = true,
     handleBackToHome: Boolean = detail == null,
     content: @Composable PageScope.(String, T?) -> Unit,
@@ -124,7 +136,7 @@ internal fun <T : Any> RoutedShell(
     val destination = backDestination(active, home, detail != null, handleBackToHome)
     PredictiveBackHandler(enabled = destination != null) { events ->
         val origin = target
-        val previous = Page<T>(destination ?: active, null)
+        val previous = Page(destination ?: active, detail?.parent)
         var seeking = false
         val durationScale = coroutineContext[MotionDurationScale]
         try {
@@ -139,7 +151,9 @@ internal fun <T : Any> RoutedShell(
                 state.seekTo(event.progress.coerceIn(0f, 1f), previous)
             }
             // Hardware Back can commit without any progress events.
-            if (latest == origin && destination != null) onSelectTab(previous.tab)
+            if (latest == origin && destination != null) {
+                if (origin.detail != null) onPopDetail() else onSelectTab(previous.tab)
+            }
         } catch (cancelled: CancellationException) {
             if (seeking && latest == origin) {
                 restore = scope.launch {
@@ -151,6 +165,13 @@ internal fun <T : Any> RoutedShell(
         }
     }
     val states = rememberSaveableStateHolder()
+    // Keep the list position and filters of covered pages. Release them only
+    // when the user actually pops that visit, never during a cancelled preview.
+    generateSequence(detail) { it.parent }.forEach { visit ->
+        key(visit.stateKey) {
+            DisposableEffect(states) { onDispose { states.removeState(visit.stateKey) } }
+        }
+    }
     val motion = MaterialTheme.motionScheme
     val surface = MaterialTheme.colorScheme.surface
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -168,27 +189,34 @@ internal fun <T : Any> RoutedShell(
             transition.AnimatedContent(
                 Modifier.fillMaxSize(),
                 transitionSpec = {
-                    swipeEdge?.let { return@AnimatedContent backTransform(it).using(null) }
-                    val sign = pageDirection(
+                    // Give nested pages a consistent drawing order even across quick reversals.
+                    val layer = targetState.depth * 2f + if (targetState.tab == home) 0f else 1f
+                    val edge = swipeEdge
+                    val sign = if (edge != null) {
+                        if (edge == BackEventCompat.EDGE_RIGHT) 1 else -1
+                    } else pageDirection(
                         from = destinations.indexOfFirst { it.key == initialState.tab },
                         to = destinations.indexOfFirst { it.key == targetState.tab },
-                        fromDetail = initialState.detail != null,
-                        toDetail = targetState.detail != null,
+                        fromDepth = initialState.depth,
+                        toDepth = targetState.depth,
                         rtl = rtl,
                     )
-                    val enter = slideInHorizontally(motion.defaultSpatialSpec()) { sign * it / 10 } +
-                        fadeIn(motion.defaultEffectsSpec()) +
-                        scaleIn(motion.defaultSpatialSpec(), if (targetState.detail != null) 0.94f else 0.98f)
-                    val exit = slideOutHorizontally(motion.defaultSpatialSpec()) { -sign * it / 10 } +
-                        fadeOut(motion.fastEffectsSpec())
-                    (enter togetherWith exit).using(null)
+                    val transform = if (edge != null || initialState.depth != targetState.depth) {
+                        detailTransform(sign, opening = targetState.depth > initialState.depth, seeking = edge != null)
+                    } else {
+                        val enter = slideInHorizontally(motion.defaultSpatialSpec()) { sign * it / 10 } +
+                            fadeIn(tween(170, delayMillis = 24, easing = LinearOutSlowInEasing)) +
+                            scaleIn(motion.defaultSpatialSpec(), 0.98f)
+                        val exit = slideOutHorizontally(motion.defaultSpatialSpec()) { -sign * it / 10 } +
+                            fadeOut(tween(115))
+                        enter togetherWith exit
+                    }
+                    transform.apply { targetContentZIndex = layer }.using(null)
                 },
             ) { page ->
-                Box(Modifier.fillMaxSize().inactiveIf(page != target)) {
-                    if (page.detail == null) {
-                        states.SaveableStateProvider(page.tab) { pages.content(page.tab, null) }
-                    } else {
-                        pages.content(page.tab, page.detail)
+                Box(Modifier.fillMaxSize().background(surface).inactiveIf(page != target)) {
+                    states.SaveableStateProvider(page.detail?.stateKey ?: page.tab) {
+                        pages.content(page.tab, page.detail?.screen)
                     }
                 }
             }
@@ -202,8 +230,8 @@ internal fun <T : Any> RoutedShell(
             ) {
                 transition.AnimatedVisibility(
                     visible = { showNav && it.detail == null },
-                    enter = if (swipeEdge != null) {
-                        fadeIn(backTravel()) + slideInVertically(backTravel()) { it / 2 }
+                    enter = if (transition.currentState.detail != null) {
+                        fadeIn(tween(85, delayMillis = BackMillis - 85)) + slideInVertically(backTravel()) { it / 2 }
                     } else {
                         fadeIn(motion.defaultEffectsSpec()) +
                             slideInVertically(motion.defaultSpatialSpec()) { it / 2 }

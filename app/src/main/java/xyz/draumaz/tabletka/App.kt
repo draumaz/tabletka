@@ -4,8 +4,6 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -43,6 +41,7 @@ private sealed class SubScreen {
     data class ToolView(val route: ToolRoute) : SubScreen()
     data class InsightView(val route: InsightRoute) : SubScreen()
     data object SearchView : SubScreen()
+    data class LibraryClass(val family: String) : SubScreen()
     data object DataStorageView : SubScreen()
 }
 
@@ -61,7 +60,13 @@ fun App(
 
     var isLocked by remember { mutableStateOf(repository?.profiles?.isLockEnabled == true) }
     var selectedTab by rememberSaveable { mutableStateOf("journal") }
-    var subScreen by remember { mutableStateOf<SubScreen?>(null) }
+    var detail by remember { mutableStateOf<DetailPage<SubScreen>?>(null) }
+    fun open(screen: SubScreen) {
+        detail = DetailPage(screen, detail)
+    }
+    fun navigateUp() {
+        detail = detail?.parent
+    }
 
     // QuickLog sheet state
     var showQuickLog by remember { mutableStateOf(false) }
@@ -120,13 +125,13 @@ fun App(
         val target = DeepLinkCodec.parse(url)
         onConsumeDeepLink()
         when (target) {
-            is DeepLinkTarget.Tab -> { selectedTab = target.tabKey; subScreen = null }
-            is DeepLinkTarget.Settings -> { selectedTab = "settings"; subScreen = null }
-            is DeepLinkTarget.Substance -> subScreen = SubScreen.SubstanceView(target.name)
-            is DeepLinkTarget.Session -> subScreen = SubScreen.SessionView(target.id)
-            is DeepLinkTarget.Inventory -> subScreen = SubScreen.ToolView(ToolRoute.INVENTORY)
-            is DeepLinkTarget.Tool -> ToolRoute.entries.firstOrNull { it.name.equals(target.id, true) }?.let { subScreen = SubScreen.ToolView(it) }
-            is DeepLinkTarget.Insight -> InsightRoute.entries.firstOrNull { it.name.equals(target.id, true) }?.let { subScreen = SubScreen.InsightView(it) }
+            is DeepLinkTarget.Tab -> { selectedTab = target.tabKey; detail = null }
+            is DeepLinkTarget.Settings -> { selectedTab = "settings"; detail = null }
+            is DeepLinkTarget.Substance -> detail = DetailPage(SubScreen.SubstanceView(target.name))
+            is DeepLinkTarget.Session -> detail = DetailPage(SubScreen.SessionView(target.id))
+            is DeepLinkTarget.Inventory -> detail = DetailPage(SubScreen.ToolView(ToolRoute.INVENTORY))
+            is DeepLinkTarget.Tool -> ToolRoute.entries.firstOrNull { it.name.equals(target.id, true) }?.let { detail = DetailPage(SubScreen.ToolView(it)) }
+            is DeepLinkTarget.Insight -> InsightRoute.entries.firstOrNull { it.name.equals(target.id, true) }?.let { detail = DetailPage(SubScreen.InsightView(it)) }
             is DeepLinkTarget.QuickLog -> {
                 qlSubstance = target.substance
                 qlTimestampMs = target.timestampMs
@@ -155,7 +160,7 @@ fun App(
     }
 
     val allDestinations = mapOf(
-        "journal" to Destination("journal", stringResource(R.string.journal), Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Rounded.MenuBook),
+        "journal" to Destination("journal", stringResource(R.string.app_name), TabletkaIcon, TabletkaActiveIcon),
         "library" to Destination("library", stringResource(R.string.library), Icons.Outlined.Biotech, Icons.Rounded.Biotech),
         "tools" to Destination("tools", stringResource(R.string.tools), Icons.Outlined.Build, Icons.Rounded.Build),
         "insights" to Destination("insights", stringResource(R.string.insights), Icons.Outlined.Insights, Icons.Rounded.Insights),
@@ -183,30 +188,39 @@ fun App(
     val categoryFor: (String) -> SubstanceCategory = { name -> repository?.categoryFor(name) ?: SubstanceCategory.OTHER }
     val halfLifeFor: (String) -> Double? = { name -> repository?.halfLifeFor(name) }
 
+    @Composable
+    fun LibraryPage(family: String? = null, isTab: Boolean = false) {
+        val repo = repository ?: return
+        LibraryScreen(
+            state = state,
+            selectedFamily = family,
+            onOpenFamily = { open(SubScreen.LibraryClass(it)) },
+            onBack = if (isTab) null else ::navigateUp,
+            onOpenSubstance = { open(SubScreen.SubstanceView(it)) },
+            onOpenEntry = { open(SubScreen.EntryView(it)) },
+            onSetCatalogMode = { repo.updateProfile(state.profile.copy(libraryMode = it)) },
+            onAddRecentSearch = repo::addRecentSearch,
+            onSaveCustom = repo::saveCustomSubstance,
+            onDeleteCustom = repo::deleteCustomSubstance,
+            onSaveCustomUnit = repo::saveCustomUnit,
+            onDeleteCustomUnit = repo::deleteCustomUnit,
+        )
+    }
+
     val visibleTab = tabs.firstOrNull { it.key == selectedTab }?.key ?: tabs.first().key
     val onboarding = repository != null && state.catalogReady && !state.profile.onboardingDone && !state.isDecoyActive
     RoutedShell(
         destinations = tabs,
         selectedTab = visibleTab,
-        onSelectTab = { selectedTab = it; subScreen = null },
+        onSelectTab = { selectedTab = it; detail = null },
         messages = messages,
-        detail = subScreen,
+        detail = detail,
+        onPopDetail = ::navigateUp,
     ) { key, activeSub ->
         if (activeSub != null && repository != null) {
             when (activeSub) {
-                is SubScreen.SearchView -> LibraryScreen(
-                    state = state,
-                    initialSearchFocus = true,
-                    onBack = { subScreen = null },
-                    onOpenSubstance = { subScreen = SubScreen.SubstanceView(it) },
-                    onOpenEntry = { subScreen = SubScreen.EntryView(it) },
-                    onSetCatalogMode = { repository.updateProfile(state.profile.copy(libraryMode = it)) },
-                    onAddRecentSearch = repository::addRecentSearch,
-                    onSaveCustom = repository::saveCustomSubstance,
-                    onDeleteCustom = repository::deleteCustomSubstance,
-                    onSaveCustomUnit = repository::saveCustomUnit,
-                    onDeleteCustomUnit = repository::deleteCustomUnit,
-                )
+                is SubScreen.SearchView -> LibraryPage()
+                is SubScreen.LibraryClass -> LibraryPage(family = activeSub.family)
                 is SubScreen.SessionView -> {
                     val session = state.sessions.firstOrNull { it.id == activeSub.sessionId }
                     if (session != null) {
@@ -216,8 +230,8 @@ fun App(
                             interactionDb = repository.catalog.interactionDb,
                             categoryFor = categoryFor,
                             halfLifeFor = halfLifeFor,
-                            onBack = { subScreen = null },
-                            onOpenEntry = { subScreen = SubScreen.EntryView(it) },
+                            onBack = ::navigateUp,
+                            onOpenEntry = { open(SubScreen.EntryView(it)) },
                             onSaveSessionMeta = repository::updateSessionMeta,
                             onSaveNote = repository::saveSessionNote,
                             onDeleteNote = repository::deleteSessionNote,
@@ -225,7 +239,7 @@ fun App(
                                 repository.reminders.scheduleCheckIn(session.id, mins, state.notificationPrefs)
                                 scope.launch { messages.showSnackbar("Check-in scheduled in ${mins}m") }
                             },
-                            onOpenRecovery = { subScreen = SubScreen.ToolView(ToolRoute.RECOVERY) },
+                            onOpenRecovery = { open(SubScreen.ToolView(ToolRoute.RECOVERY)) },
                             onMuteInteraction = { pairKey ->
                                 repository.updateProfile(
                                     state.profile.copy(mutedInteractionPairs = state.profile.mutedInteractionPairs + pairKey)
@@ -242,7 +256,7 @@ fun App(
                         )
                     } else {
                         LaunchedEffect(activeSub) {
-                            if (subScreen == activeSub) subScreen = null
+                            if (detail?.screen == activeSub) navigateUp()
                         }
                     }
                 }
@@ -251,14 +265,14 @@ fun App(
                     if (entry != null) {
                         EntryDetailScreen(
                             entry = entry,
-                            onBack = { subScreen = null },
+                            onBack = ::navigateUp,
                             onSave = repository::updateDose,
                             onDelete = repository::deleteDose,
-                            onOpenSubstance = { subScreen = SubScreen.SubstanceView(it) },
+                            onOpenSubstance = { open(SubScreen.SubstanceView(it)) },
                         )
                     } else {
                         LaunchedEffect(activeSub) {
-                            if (subScreen == activeSub) subScreen = null
+                            if (detail?.screen == activeSub) navigateUp()
                         }
                     }
                 }
@@ -272,23 +286,23 @@ fun App(
                         result = withContext(Dispatchers.IO) { repository.resolveSubstanceDetail(activeSub.name) }
                         loading = false
                     }
-                    val detail = result
+                    val substance = result
                     if (loading) {
-                        ToolFrame(activeSub.name, { subScreen = null }) { LinearProgressIndicator() }
-                    } else if (detail != null) {
+                        ToolFrame(activeSub.name, ::navigateUp) { LinearProgressIndicator() }
+                    } else if (substance != null) {
                         SubstanceDetailScreen(
-                            detail = detail,
-                            isFavorite = detail.summary.canonicalName in state.favorites,
+                            detail = substance,
+                            isFavorite = substance.summary.canonicalName in state.favorites,
                             sourcePriority = state.profile.sourcePriority,
                             disclosureTier = state.profile.disclosureTier,
-                            dosesForSubstance = state.doses.filter { it.substance.equals(detail.summary.canonicalName, true) },
-                            onBack = { subScreen = null },
-                            onToggleFavorite = { repository.toggleFavorite(detail.summary.canonicalName) },
+                            dosesForSubstance = state.doses.filter { it.substance.equals(substance.summary.canonicalName, true) },
+                            onBack = ::navigateUp,
+                            onToggleFavorite = { repository.toggleFavorite(substance.summary.canonicalName) },
                             onLogSubstance = { name, route -> openQuickLog(name, route) },
                             onSaveCustomOverride = repository::saveCustomSubstance,
                         )
                     } else {
-                        ToolFrame("Not found", { subScreen = null }) {
+                        ToolFrame("Not found", ::navigateUp) {
                             Text("No catalog entry found for \"${activeSub.name}\".")
                         }
                     }
@@ -339,44 +353,33 @@ fun App(
                         repository.wipeEverything()
                         scope.launch { messages.showSnackbar("Journal cleared (snapshot saved)") }
                     },
-                    onBack = { subScreen = null },
+                    onBack = ::navigateUp,
                 )
                 is SubScreen.ToolView -> when (activeSub.route) {
-                    ToolRoute.LIBRARY -> LibraryScreen(
-                        state = state,
-                        onBack = { subScreen = null },
-                        onOpenSubstance = { subScreen = SubScreen.SubstanceView(it) },
-                        onOpenEntry = { subScreen = SubScreen.EntryView(it) },
-                        onSetCatalogMode = { repository.updateProfile(state.profile.copy(libraryMode = it)) },
-                        onAddRecentSearch = repository::addRecentSearch,
-                        onSaveCustom = repository::saveCustomSubstance,
-                        onDeleteCustom = repository::deleteCustomSubstance,
-                        onSaveCustomUnit = repository::saveCustomUnit,
-                        onDeleteCustomUnit = repository::deleteCustomUnit,
-                    )
-                    ToolRoute.MY_MEDS -> MyMedsScreen(state, repository::saveDailyItem, repository::deleteDailyItem, repository::checkOffMedSlot) { subScreen = null }
-                    ToolRoute.INVENTORY -> InventoryScreen(state, repository::saveInventoryItem, repository::addStockEvent, repository::deleteInventoryItem) { subScreen = null }
-                    ToolRoute.INTERACTIONS -> InteractionCheckerScreen(state, repository.catalog, categoryFor) { subScreen = null }
-                    ToolRoute.HALF_LIFE -> HalfLifeCalculatorScreen { subScreen = null }
-                    ToolRoute.STEADY_STATE -> SteadyStateCalculatorScreen { subScreen = null }
-                    ToolRoute.INJECTION_LEVELS -> InjectionLevelsCalculatorScreen(repository.catalog.esterProfiles) { subScreen = null }
-                    ToolRoute.BENZO_EQ -> BenzoEquivalenceScreen(repository.catalog.benzoEquivalents) { subScreen = null }
-                    ToolRoute.OPIOID_MME -> OpioidMmeScreen(repository.catalog.opioidMme) { subScreen = null }
-                    ToolRoute.SOLUTION_MATH -> SolutionMathScreen { subScreen = null }
-                    ToolRoute.PHARMA_TABLE -> PharmaTableScreen(state.summaries, { subScreen = SubScreen.SubstanceView(it) }) { subScreen = null }
-                    ToolRoute.RECEPTOR_SEARCH -> ReceptorSearchScreen(repository.catalog, { subScreen = SubScreen.SubstanceView(it) }) { subScreen = null }
-                    ToolRoute.DRUG_CLASSES -> DrugClassesScreen(repository.catalog.drugClasses) { subScreen = null }
-                    ToolRoute.EFFECT_GLOSSARY -> EffectGlossaryScreen(repository.catalog.effectGlossary) { subScreen = null }
-                    ToolRoute.RECOVERY -> RecoveryGuideScreen(repository.catalog.drugClasses) { subScreen = null }
+                    ToolRoute.LIBRARY -> LibraryPage()
+                    ToolRoute.MY_MEDS -> MyMedsScreen(state, repository::saveDailyItem, repository::deleteDailyItem, repository::checkOffMedSlot) { navigateUp() }
+                    ToolRoute.INVENTORY -> InventoryScreen(state, repository::saveInventoryItem, repository::addStockEvent, repository::deleteInventoryItem) { navigateUp() }
+                    ToolRoute.INTERACTIONS -> InteractionCheckerScreen(state, repository.catalog, categoryFor) { navigateUp() }
+                    ToolRoute.HALF_LIFE -> HalfLifeCalculatorScreen { navigateUp() }
+                    ToolRoute.STEADY_STATE -> SteadyStateCalculatorScreen { navigateUp() }
+                    ToolRoute.INJECTION_LEVELS -> InjectionLevelsCalculatorScreen(repository.catalog.esterProfiles) { navigateUp() }
+                    ToolRoute.BENZO_EQ -> BenzoEquivalenceScreen(repository.catalog.benzoEquivalents) { navigateUp() }
+                    ToolRoute.OPIOID_MME -> OpioidMmeScreen(repository.catalog.opioidMme) { navigateUp() }
+                    ToolRoute.SOLUTION_MATH -> SolutionMathScreen { navigateUp() }
+                    ToolRoute.PHARMA_TABLE -> PharmaTableScreen(state.summaries, { open(SubScreen.SubstanceView(it)) }) { navigateUp() }
+                    ToolRoute.RECEPTOR_SEARCH -> ReceptorSearchScreen(repository.catalog, { open(SubScreen.SubstanceView(it)) }) { navigateUp() }
+                    ToolRoute.DRUG_CLASSES -> DrugClassesScreen(repository.catalog.drugClasses) { navigateUp() }
+                    ToolRoute.EFFECT_GLOSSARY -> EffectGlossaryScreen(repository.catalog.effectGlossary) { navigateUp() }
+                    ToolRoute.RECOVERY -> RecoveryGuideScreen(repository.catalog.drugClasses) { navigateUp() }
                 }
                 is SubScreen.InsightView -> when (activeSub.route) {
-                    InsightRoute.USAGE -> UsageStatsScreen(state, categoryFor) { subScreen = null }
-                    InsightRoute.ADHERENCE -> AdherenceScreen(state, repository::checkOffMedSlot) { subScreen = null }
-                    InsightRoute.IN_YOUR_BODY -> InYourBodyScreen(state, categoryFor, halfLifeFor) { subScreen = null }
-                    InsightRoute.EFFECTS_7D -> EffectInsightsScreen(state, categoryFor, halfLifeFor) { subScreen = null }
-                    InsightRoute.TOLERANCE -> ToleranceScreen(state) { subScreen = null }
-                    InsightRoute.HORMONES -> HormoneLevelsScreen(state, repository.catalog.esterProfiles, repository::saveLabMeasurement, repository::deleteLabMeasurement) { subScreen = null }
-                    InsightRoute.PATTERNS -> PatternsScreen(state) { subScreen = null }
+                    InsightRoute.USAGE -> UsageStatsScreen(state, categoryFor) { navigateUp() }
+                    InsightRoute.ADHERENCE -> AdherenceScreen(state, repository::checkOffMedSlot) { navigateUp() }
+                    InsightRoute.IN_YOUR_BODY -> InYourBodyScreen(state, categoryFor, halfLifeFor) { navigateUp() }
+                    InsightRoute.EFFECTS_7D -> EffectInsightsScreen(state, categoryFor, halfLifeFor) { navigateUp() }
+                    InsightRoute.TOLERANCE -> ToleranceScreen(state) { navigateUp() }
+                    InsightRoute.HORMONES -> HormoneLevelsScreen(state, repository.catalog.esterProfiles, repository::saveLabMeasurement, repository::deleteLabMeasurement) { navigateUp() }
+                    InsightRoute.PATTERNS -> PatternsScreen(state) { navigateUp() }
                     InsightRoute.REPORTS -> ReportsScreen(
                         state = state,
                         onExportPdf = { startExport("tabletka-report.pdf", pdf = true) { ByteArray(0) } },
@@ -386,7 +389,7 @@ fun App(
                             startExport("tabletka-report.md") { md.toByteArray(Charsets.UTF_8) }
                         },
                         onExportCsv = { startExport("tabletka-doses.csv") { ImportExportEngine.exportCsv(state.doses).toByteArray(Charsets.UTF_8) } },
-                        onBack = { subScreen = null },
+                        onBack = ::navigateUp,
                     )
                 }
             }
@@ -397,46 +400,35 @@ fun App(
                     categoryFor = categoryFor,
                     halfLifeFor = halfLifeFor,
                     onOpenQuickLog = { openQuickLog(it) },
-                    onOpenSearch = { subScreen = SubScreen.SearchView },
-                    onOpenSession = { subScreen = SubScreen.SessionView(it) },
-                    onOpenEntry = { subScreen = SubScreen.EntryView(it) },
-                    onOpenInteractions = { subScreen = SubScreen.ToolView(ToolRoute.INTERACTIONS) },
+                    onOpenSearch = { open(SubScreen.SearchView) },
+                    onOpenSession = { open(SubScreen.SessionView(it)) },
+                    onOpenEntry = { open(SubScreen.EntryView(it)) },
+                    onOpenInteractions = { open(SubScreen.ToolView(ToolRoute.INTERACTIONS)) },
                     onCheckOffMed = { item, slot -> repository?.checkOffMedSlot(item, slot) },
-                    obscured = visibleTab != key || subScreen != null || showQuickLog ||
+                    obscured = visibleTab != key || detail != null || showQuickLog ||
                         showCustomFromQl != null || encryptedImportDraft != null || onboarding,
-                    onOpenMyMeds = { subScreen = SubScreen.ToolView(ToolRoute.MY_MEDS) },
+                    onOpenMyMeds = { open(SubScreen.ToolView(ToolRoute.MY_MEDS)) },
                 )
-                "library" -> if (repository != null) {
-                    LibraryScreen(
-                        state = state,
-                        onOpenSubstance = { subScreen = SubScreen.SubstanceView(it) },
-                        onOpenEntry = { subScreen = SubScreen.EntryView(it) },
-                        onSetCatalogMode = { repository.updateProfile(state.profile.copy(libraryMode = it)) },
-                        onAddRecentSearch = repository::addRecentSearch,
-                        onSaveCustom = repository::saveCustomSubstance,
-                        onDeleteCustom = repository::deleteCustomSubstance,
-                        onSaveCustomUnit = repository::saveCustomUnit,
-                        onDeleteCustomUnit = repository::deleteCustomUnit,
-                    )
-                }
+                "library" -> LibraryPage(isTab = true)
                 "tools" -> ToolsScreen(
                     state = state,
-                    onOpenTool = { subScreen = SubScreen.ToolView(it) },
-                    onOpenBackup = { subScreen = SubScreen.DataStorageView },
+                    onOpenTool = { open(SubScreen.ToolView(it)) },
+                    onOpenBackup = { open(SubScreen.DataStorageView) },
                 )
                 "insights" -> InsightsScreen(
                     state = state,
-                    onOpenInsight = { subScreen = SubScreen.InsightView(it) },
+                    onOpenInsight = { open(SubScreen.InsightView(it)) },
                 )
                 "settings" -> SettingsPage(
                     prefs = prefs,
+                    tabLabels = allDestinations.mapValues { it.value.label },
                     messages = messages,
                     update = update,
                     journalState = if (repository != null) state else null,
                     profileManager = repository?.profiles,
                     onUpdateProfile = repository?.let { r -> r::updateProfile },
                     onUpdateNotifications = repository?.let { r -> r::updateNotificationPrefs },
-                    onOpenDataStorage = { subScreen = SubScreen.DataStorageView },
+                    onOpenDataStorage = { open(SubScreen.DataStorageView) },
                     onSwitchProfile = repository?.let { r -> { id -> r.switchProfile(id, asDecoy = false) } },
                     onCreateProfile = repository?.let { r -> r::createLocalProfile },
                     onLockNow = { isLocked = true },

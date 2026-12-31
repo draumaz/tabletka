@@ -72,6 +72,7 @@ fun PaletteSheet(selected: Palette, dismiss: () -> Unit, choose: (Palette) -> Un
 @Composable
 fun PageScope.SettingsPage(
     prefs: Preferences,
+    tabLabels: Map<String, String>,
     messages: SnackbarHostState,
     update: (Preferences) -> Unit,
     journalState: JournalState? = null,
@@ -122,7 +123,7 @@ fun PageScope.SettingsPage(
                 Group(
                     { SwitchRow("Detailed pharmacology", "Expand PK & binding sections by default", Icons.Rounded.Science, p.disclosureTier == DisclosureTier.DETAILED, Tone.Primary) { onUpdateProfile(p.copy(disclosureTier = if (it) DisclosureTier.DETAILED else DisclosureTier.SIMPLE)) } },
                     { ActionRow("Source priority", p.sourcePriority.take(3).joinToString(" › "), Icons.AutoMirrored.Rounded.Sort, Tone.Secondary) { sourcesOpen = true } },
-                    { ActionRow("Navigation tabs", p.pinnedTabs.joinToString(", ") { it.replaceFirstChar(Char::uppercase) }, Icons.Rounded.ViewCarousel, Tone.Tertiary) { tabsOpen = true } },
+                    { ActionRow("Navigation tabs", p.pinnedTabs.mapNotNull(tabLabels::get).joinToString(", "), Icons.Rounded.ViewCarousel, Tone.Tertiary) { tabsOpen = true } },
                 )
             }
         },
@@ -258,11 +259,10 @@ fun PageScope.SettingsPage(
     }
 
     if (tabsOpen && journalState != null && onUpdateProfile != null) {
-        val allTabs = listOf("journal" to "Journal", "library" to "Library", "tools" to "Tools", "insights" to "Insights", "settings" to "Settings")
         val selected = remember { mutableStateListOf(*journalState.profile.pinnedTabs.toTypedArray()) }
         DetailSheet("Navigation tabs", { tabsOpen = false }) {
             Text("Choose 2 to 5 tabs for the floating pill.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            allTabs.forEach { (key, lbl) ->
+            tabLabels.forEach { (key, lbl) ->
                 val isOn = key in selected
                 SpringFilterChip(
                     selected = isOn,

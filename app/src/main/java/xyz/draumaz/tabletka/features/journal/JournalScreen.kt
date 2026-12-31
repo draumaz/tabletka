@@ -1,5 +1,6 @@
 package xyz.draumaz.tabletka.features.journal
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.R
@@ -94,7 +96,7 @@ fun JournalScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "title") {
-                PageTitle(stringResource(R.string.journal)) {
+                PageTitle(stringResource(R.string.app_name)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SpringIconButton(
                             onClick = { showFilterSheet = true },
@@ -258,76 +260,51 @@ fun JournalScreen(
                 ChoiceStrip(JournalViewMode.entries, mode, { it.label }) { mode = it }
             }
 
-            when (mode) {
+            val empty = if (mode == JournalViewMode.SESSIONS) filteredSessions.isEmpty() else filteredDoses.isEmpty()
+            if (empty) {
+                item(key = "empty") { EmptyJournal(mode, hasFilters, Modifier.animateItem()) }
+            } else when (mode) {
                 JournalViewMode.SESSIONS -> {
-                    if (filteredSessions.isEmpty()) {
-                        item(key = "empty") {
-                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(if (hasFilters) "No matching sessions" else "No entries yet", style = MaterialTheme.typography.titleMediumEmphasized)
-                                    Text(
-                                        if (hasFilters) "Clear a filter chip to see more entries."
-                                        else "Tap Log dose to record your first entry. Everything stays privately on this device.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        itemsIndexed(filteredSessions, key = { _, s -> s.id }) { idx, session ->
-                            SessionRowCard(
-                                session = session,
-                                shape = groupShape(idx, filteredSessions.size),
-                                categoryFor = categoryFor,
-                                halfLifeFor = halfLifeFor,
-                                onClick = { onOpenSession(session.id) },
-                            )
-                        }
+                    itemsIndexed(filteredSessions, key = { _, s -> s.id }) { idx, session ->
+                        SessionRowCard(
+                            session = session,
+                            shape = groupShape(idx, filteredSessions.size),
+                            categoryFor = categoryFor,
+                            halfLifeFor = halfLifeFor,
+                            onClick = { onOpenSession(session.id) },
+                        )
                     }
                 }
                 JournalViewMode.TIMELINE -> {
                     val recent = filteredDoses.take(40)
-                    if (recent.isEmpty()) {
-                        item(key = "empty_tl") {
-                            Text(if (hasFilters) "No matching entries on the timeline." else "Nothing on the timeline yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else {
-                        itemsIndexed(recent, key = { _, d -> "tl_${d.id}" }) { idx, dose ->
-                            TimelineBubbleRow(dose, categoryFor(dose.substance), groupShape(idx, recent.size)) { onOpenEntry(dose.id) }
-                        }
+                    itemsIndexed(recent, key = { _, d -> "tl_${d.id}" }) { idx, dose ->
+                        TimelineBubbleRow(dose, categoryFor(dose.substance), groupShape(idx, recent.size)) { onOpenEntry(dose.id) }
                     }
                 }
                 JournalViewMode.GROUPED -> {
                     val grouped = filteredDoses.groupBy { it.substance }.entries.sortedByDescending { it.value.size }
-                    if (grouped.isEmpty()) {
-                        item(key = "empty_grp") {
-                            Text(if (hasFilters) "No matching groups." else "Log entries to see substance groups.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else {
-                        itemsIndexed(grouped, key = { _, e -> "grp_${e.key}" }) { idx, (name, list) ->
-                            val latest = list.maxByOrNull { it.timestampMs }
-                            Surface(
-                                Modifier.animateItem().fillMaxWidth().cardAction { latest?.let { onOpenEntry(it.id) } },
-                                shape = groupShape(idx, grouped.size),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                            ) {
-                                OptionRow(
-                                    title = name,
-                                    detail = "${list.size} ${if (list.size == 1) "entry" else "entries"} · Last ${latest?.let { formatRelativeTime(it.timestampMs, nowMs) } ?: ""}",
-                                    leading = {
-                                        Box(Modifier.size(46.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))).copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
-                                            Box(Modifier.size(16.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))), CircleShape))
-                                        }
-                                    },
-                                    trailing = {
-                                        Text(
-                                            latest?.let { if (it.isUnknownDose) "?" else "${it.amount.doseFormatted()} ${it.unit}" }.orEmpty(),
-                                            style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
-                                        )
-                                    },
-                                )
-                            }
+                    itemsIndexed(grouped, key = { _, e -> "grp_${e.key}" }) { idx, (name, list) ->
+                        val latest = list.maxByOrNull { it.timestampMs }
+                        Surface(
+                            Modifier.animateItem().fillMaxWidth().cardAction { latest?.let { onOpenEntry(it.id) } },
+                            shape = groupShape(idx, grouped.size),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            OptionRow(
+                                title = name,
+                                detail = "${list.size} ${if (list.size == 1) "entry" else "entries"} · Last ${latest?.let { formatRelativeTime(it.timestampMs, nowMs) } ?: ""}",
+                                leading = {
+                                    Box(Modifier.size(46.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))).copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(16.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))), CircleShape))
+                                    }
+                                },
+                                trailing = {
+                                    Text(
+                                        latest?.let { if (it.isUnknownDose) "?" else "${it.amount.doseFormatted()} ${it.unit}" }.orEmpty(),
+                                        style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -336,7 +313,7 @@ fun JournalScreen(
             item(key = "disclaimer") {
                 Text(
                     stringResource(R.string.medical_disclaimer),
-                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -378,6 +355,32 @@ fun JournalScreen(
                         Text("Done")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyJournal(mode: JournalViewMode, filtered: Boolean, modifier: Modifier) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        AnimatedContent(mode, modifier = Modifier.padding(24.dp), label = "empty journal") { view ->
+            val (title, explanation) = when (view) {
+                JournalViewMode.SESSIONS -> "No entries yet" to
+                    "Tap Log dose to get started. Your journal stays on this device."
+                JournalViewMode.TIMELINE -> "Timeline is empty" to
+                    "Your entries will appear here in time order."
+                JournalViewMode.GROUPED -> "No groups yet" to
+                    "Entries for the same substance will appear together here."
+            }
+            Column(
+                Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(if (filtered) "No matching entries" else title, textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(if (filtered) "Clear a filter chip to see more entries." else explanation,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 2)
             }
         }
     }

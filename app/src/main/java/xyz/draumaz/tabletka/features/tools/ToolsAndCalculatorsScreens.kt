@@ -1,5 +1,7 @@
 package xyz.draumaz.tabletka.features.tools
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -382,8 +385,11 @@ fun InteractionCheckerScreen(
     }
     var query by remember { mutableStateOf("") }
     val finishTyping = rememberFinishTyping()
-    val searchHits = remember(query, state.summaries) {
-        if (query.isBlank()) emptyList() else SearchEngine.search(query, state.summaries, limit = 8)
+    val term = query.trim()
+    val matches by produceState("" to emptyList<SubstanceSummary>(), term, state.summaries) {
+        value = term to if (term.isEmpty()) emptyList() else withContext(Dispatchers.Default) {
+            SearchEngine.search(term, state.summaries, limit = 8)
+        }
     }
     val findings = remember(selected.toList()) {
         InteractionEngine.evaluatePairs(
@@ -395,43 +401,58 @@ fun InteractionCheckerScreen(
     }
 
     ToolFrame("Interaction checker", onBack) {
-        ItemSearchField(query, { query = it }, "Add substance to compare…")
-        if (searchHits.isNotEmpty()) {
-            FlowRowCompat(searchHits) { s ->
-                SpringSuggestionChip(onClick = {
-                    finishTyping()
-                    if (s.canonicalName !in selected) selected.add(s.canonicalName)
-                    query = ""
-                }, label = { Text(s.displayName) })
+        Column {
+            ItemSearchField(query, { query = it }, "Add a substance")
+            val hits = matches.second.takeIf { term.isNotEmpty() && it.isNotEmpty() }
+            AnimatedSection(hits, "comparison suggestions") { suggestions ->
+                Box(Modifier.inactiveIf(matches.first != term).padding(top = 12.dp)) {
+                    FlowRowCompat(suggestions) { s ->
+                        SpringSuggestionChip(onClick = {
+                            finishTyping()
+                            if (s.canonicalName !in selected) selected.add(s.canonicalName)
+                            query = ""
+                        }, label = { Text(s.displayName) })
+                    }
+                }
             }
         }
         val quick = listOf("Alcohol", "Alprazolam", "MDMA", "Sertraline", "Phenelzine", "Oxycodone", "Tramadol", "Caffeine", "Cocaine", "LSD", "Lithium")
-        FlowRowCompat(quick) { name ->
-            SpringFilterChip(name in selected, {
-                finishTyping()
-                if (name in selected) selected.remove(name) else selected.add(name)
-            }, { Text(name) })
+        // Keep searched and active substances removable even when they aren't shortcuts.
+        Box(Modifier.animateContentSize(spring(1f, 500f))) {
+            FlowRowCompat(quick + selected.filterNot { it in quick }) { name ->
+                SpringFilterChip(name in selected, {
+                    finishTyping()
+                    if (name in selected) selected.remove(name) else selected.add(name)
+                }, { Text(name) })
+            }
         }
-        if (selected.size >= 2) {
-            SectionTitle("Results (${findings.size})")
-            if (findings.isEmpty()) {
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text("No documented class-pair, override, or CYP interactions found between the selected items. Always verify with a pharmacist or prescriber.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+        AnimatedSection(findings.takeIf { selected.size >= 2 }, "comparison results") { results ->
+            InteractionResults(results)
+        }
+    }
+}
+
+@Composable
+private fun InteractionResults(results: List<InteractionFinding>) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle("Results (${results.size})")
+        if (results.isEmpty()) {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text("No documented class-pair, override, or CYP interactions found between the selected items. Always verify with a pharmacist or prescriber.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        } else {
+            results.forEach { f ->
+                val bg = when (f.severity) {
+                    InteractionSeverity.DANGEROUS -> MaterialTheme.colorScheme.errorContainer
+                    InteractionSeverity.UNSAFE -> MaterialTheme.colorScheme.tertiaryContainer
+                    InteractionSeverity.CAUTION -> MaterialTheme.colorScheme.secondaryContainer
                 }
-            } else {
-                findings.forEach { f ->
-                    val bg = when (f.severity) {
-                        InteractionSeverity.DANGEROUS -> MaterialTheme.colorScheme.errorContainer
-                        InteractionSeverity.UNSAFE -> MaterialTheme.colorScheme.tertiaryContainer
-                        InteractionSeverity.CAUTION -> MaterialTheme.colorScheme.secondaryContainer
-                    }
-                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = bg) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${f.severity.label} · ${f.substanceA} + ${f.substanceB}", style = MaterialTheme.typography.titleSmallEmphasized)
-                            Text(f.summary, style = MaterialTheme.typography.bodySmall)
-                            f.pathway?.let { Text("Pathway: $it", style = MaterialTheme.typography.labelSmall) }
-                            f.metabolite?.let { Text("Active metabolite formed: $it", style = MaterialTheme.typography.labelSmall) }
-                        }
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = bg) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${f.severity.label} · ${f.substanceA} + ${f.substanceB}", style = MaterialTheme.typography.titleSmallEmphasized)
+                        Text(f.summary, style = MaterialTheme.typography.bodySmall)
+                        f.pathway?.let { Text("Pathway: $it", style = MaterialTheme.typography.labelSmall) }
+                        f.metabolite?.let { Text("Active metabolite formed: $it", style = MaterialTheme.typography.labelSmall) }
                     }
                 }
             }
@@ -668,7 +689,7 @@ fun PharmaTableScreen(summaries: List<SubstanceSummary>, onOpenSubstance: (Strin
 
 @Composable
 fun ReceptorSearchScreen(catalog: CatalogDatabase, onOpenSubstance: (String) -> Unit, onBack: () -> Unit) {
-    var query by remember { mutableStateOf("5-HT2A") }
+    var query by rememberSaveable { mutableStateOf("5-HT2A") }
     val finishTyping = rememberFinishTyping()
     val targets by produceState(emptyList<String>(), catalog) {
         value = withContext(Dispatchers.IO) { catalog.availableTargets() }

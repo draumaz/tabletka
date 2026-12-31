@@ -15,11 +15,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.group
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
+
+internal val TabletkaIcon = tabletkaIcon(active = false)
+internal val TabletkaActiveIcon = tabletkaIcon(active = true)
+
+/** The hero's scored capsule, optically sized for the navigation bar. */
+private fun tabletkaIcon(active: Boolean): ImageVector {
+    val ink = SolidColor(Color.Black)
+    return ImageVector.Builder("Tabletka", 24.dp, 24.dp, 24f, 24f).apply {
+        group(rotate = -35f, pivotX = 12f, pivotY = 12f) {
+            path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(7f, 6.5f)
+                horizontalLineTo(17f)
+                arcTo(5.5f, 5.5f, 0f, false, true, 17f, 17.5f)
+                horizontalLineTo(7f)
+                arcTo(5.5f, 5.5f, 0f, false, true, 7f, 6.5f)
+                close()
+                moveTo(12f, 7f)
+                verticalLineTo(17f)
+            }
+            path(fill = ink) {
+                moveTo(5.5f, 12f)
+                arcTo(1.5f, 1.5f, 0f, true, true, 8.5f, 12f)
+                arcTo(1.5f, 1.5f, 0f, true, true, 5.5f, 12f)
+                if (active) {
+                    moveTo(12f, 6.5f)
+                    horizontalLineTo(17f)
+                    arcTo(5.5f, 5.5f, 0f, false, true, 17f, 17.5f)
+                    horizontalLineTo(12f)
+                    close()
+                }
+            }
+        }
+    }.build()
+}
 
 /** Defer angle reads to a graphics layer. Scroll, zero duration scale and user opt-out cost no idle frames. */
 @Composable
