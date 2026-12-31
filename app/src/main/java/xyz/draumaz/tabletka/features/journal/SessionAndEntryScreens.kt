@@ -1,6 +1,8 @@
 package xyz.draumaz.tabletka.features.journal
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -39,7 +43,9 @@ fun SessionDetailScreen(
     halfLifeFor: (String) -> Double?,
     onBack: () -> Unit,
     onOpenEntry: (String) -> Unit,
-    onSaveSessionMeta: (Session) -> Unit,
+    onRename: (String?) -> Unit,
+    onCombine: (Session) -> Unit,
+    onDeleteDoses: (Set<String>) -> Unit,
     onSaveNote: (SessionNote) -> Unit,
     onDeleteNote: (String) -> Unit,
     onScheduleCheckIn: (Int) -> Unit,
@@ -51,9 +57,22 @@ fun SessionDetailScreen(
     var showNewNote by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var showBodyMode by rememberSaveable(session.id) { mutableStateOf(state.profile.timelineCurveMode) }
+    var selection by rememberSaveable(session.id, session.doses) { mutableStateOf(emptySet<String>()) }
+    val selecting = selection.isNotEmpty()
+    var confirmDelete by remember(selection) { mutableStateOf(false) }
+    fun clearSelection() { selection = emptySet() }
+    fun toggleDose(id: String) {
+        selection = if (id in selection) selection - id else selection + id
+    }
+    BackHandler(enabled = selecting, onBack = ::clearSelection)
 
     val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val previous = remember(session, state.sessions) { SessionEditing.previousFor(session, state.sessions) }
+    val previousLabel = previous?.let {
+        listOfNotNull(it.title?.takeIf(String::isNotBlank), dateFmt.format(Date(it.startDateMs))).joinToString(" · ")
+    }
+    var confirmCombine by remember(session, previous) { mutableStateOf(false) }
     val startMs = session.startDateMs
     val endMs = maxOf(session.lastDoseDateMs + 6L * 3_600_000L, startMs + 8L * 3_600_000L)
 
@@ -100,7 +119,9 @@ fun SessionDetailScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(if (selecting) ::clearSelection else onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                    }
                     Text(
                         session.title?.takeIf { it.isNotBlank() } ?: dateFmt.format(Date(session.startDateMs)),
                         Modifier.weight(1f),
@@ -221,11 +242,21 @@ fun SessionDetailScreen(
             }
 
             item { SectionTitle("Doses") }
-            itemsIndexed(session.doses.sortedBy { it.timestampMs }, key = { _, d -> d.id }) { idx, d ->
+            itemsIndexed(session.doses, key = { _, d -> "dose:${d.id}" }) { idx, d ->
+                val isSelected = d.id in selection
+                val rowColor by animateColorAsState(
+                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    MaterialTheme.motionScheme.fastEffectsSpec(), label = "dose selection",
+                )
                 Surface(
-                    Modifier.fillMaxWidth().cardAction { onOpenEntry(d.id) },
+                    Modifier.animateItem().fillMaxWidth()
+                        .semantics { if (selecting) selected = isSelected }
+                        .cardAction(
+                            onLongClickLabel = if (isSelected) "Deselect dose" else "Select dose",
+                            onLongClick = { toggleDose(d.id) },
+                        ) { if (selecting) toggleDose(d.id) else onOpenEntry(d.id) },
                     shape = groupShape(idx, session.doses.size),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = rowColor,
                 ) {
                     OptionRow(
                         title = d.displayTitle,
@@ -236,7 +267,10 @@ fun SessionDetailScreen(
                                 Box(Modifier.size(14.dp).background(col, CircleShape))
                             }
                         },
-                        trailing = { Icon(Icons.Rounded.ChevronRight, null) },
+                        trailing = {
+                            if (selecting) Checkbox(checked = isSelected, onCheckedChange = null)
+                            else Icon(Icons.Rounded.ChevronRight, null)
+                        },
                     )
                 }
             }
@@ -276,11 +310,41 @@ fun SessionDetailScreen(
                 }
             }
 
+            if (previousLabel != null) {
+                item(key = "combine") {
+                    Group({
+                        ActionRow("Combine with previous session", previousLabel, Icons.Rounded.Merge) {
+                            clearSelection()
+                            confirmCombine = true
+                        }
+                    })
+                }
+            }
+
             item {
                 Group({
                     ActionRow("Recovery & aftercare", "Category-specific hydration, rest, and sleep guidance", Icons.Rounded.Spa, Tone.Secondary, onOpenRecovery)
                 })
             }
+        }
+        DoseSelectionBar(
+            count = selection.size, total = session.doses.size,
+            onClear = ::clearSelection,
+            onSelectAll = { selection = session.doses.mapTo(mutableSetOf()) { it.id } },
+            onDelete = { confirmDelete = true },
+        )
+    }
+
+    if (confirmDelete && selecting) {
+        DeleteDosesDialog(session, selection, dismiss = { confirmDelete = false }) {
+            onDeleteDoses(selection)
+            confirmDelete = false
+        }
+    }
+    if (confirmCombine && previous != null && previousLabel != null) {
+        CombineSessionsDialog(previousLabel, previous.doses.size + session.doses.size, dismiss = { confirmCombine = false }) {
+            onCombine(previous)
+            confirmCombine = false
         }
     }
 
@@ -310,7 +374,7 @@ fun SessionDetailScreen(
             },
             confirmButton = {
                 SpringTextButton({
-                    onSaveSessionMeta(session.copy(title = titleDraft.trim().ifBlank { null }))
+                    onRename(titleDraft.trim().ifBlank { null })
                     showRename = false
                 }) { Text("Save") }
             },
@@ -374,6 +438,7 @@ fun SessionNoteSheet(
                         energy = energy,
                         social = social,
                         worked = worked,
+                        descriptors = existing?.descriptors.orEmpty(),
                         heartRate = hrText.toDoubleOrNull(),
                     )
                 )
@@ -391,9 +456,10 @@ fun SessionNoteSheet(
 @Composable
 fun EntryDetailScreen(
     entry: DoseEntry,
+    session: Session,
     onBack: () -> Unit,
     onSave: (DoseEntry) -> Unit,
-    onDelete: (String) -> Unit,
+    onDelete: () -> Unit,
     onOpenSubstance: (String) -> Unit,
 ) {
     var amountText by rememberSaveable(entry.id) { mutableStateOf(if (entry.isUnknownDose) "" else entry.amount.editableAmount()) }
@@ -500,17 +566,10 @@ fun EntryDetailScreen(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete entry?") },
-            text = { Text("This removes ${entry.displayTitle} from your journal.") },
-            confirmButton = {
-                SpringTextButton({ onDelete(entry.id); confirmDelete = false; onBack() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { SpringTextButton({ confirmDelete = false }) { Text("Cancel") } },
-        )
+        DeleteDosesDialog(session, setOf(entry.id), dismiss = { confirmDelete = false }) {
+            confirmDelete = false
+            onDelete()
+        }
     }
 }
 

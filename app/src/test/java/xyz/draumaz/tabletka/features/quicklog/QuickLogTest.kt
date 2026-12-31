@@ -78,6 +78,18 @@ class QuickLogTest {
         assertTrue(quickMatches("e", items, LibraryMode.STANDARD, products).combinations.isEmpty())
     }
 
+    @Test fun routinesStayHiddenUntilTheirNameMatches() {
+        val first = DailyDoseItem(substance = "Example A", amount = 1.0, routineName = "Morning")
+        val second = DailyDoseItem(substance = "Example B", amount = 2.0, routineName = "Morning")
+        val evening = DailyDoseItem(substance = "Example C", amount = 1.0, routineName = "Evening")
+        fun search(term: String) = quickMatches(term, listOf(caffeine), LibraryMode.STANDARD, products,
+            listOf(first, evening, second))
+        assertEquals(QuickMatches(""), search("  "))
+        assertEquals(listOf("Morning" to listOf(first, second)), search("MORN").routines)
+        assertTrue(search("Caffeine").routines.isEmpty())
+        assertEquals(listOf(caffeine), search("Caffeine").substances)
+    }
+
     @Test fun shortListsAndNoMatchesUseTheCurrentTerm() {
         val items = List(15) { caffeine.copy(id = it.toLong()) }
         assertEquals(10, quickMatches("caf", items, LibraryMode.STANDARD, products).substances.size)

@@ -25,7 +25,7 @@ Tabletka runs on **Android 11 or later**. You can [build an APK from source](doc
 
 1. Choose **Standard** for the full library or **Medical** for a shorter list of medicines and
    supplements. Tap **Start journaling**. You can change this later in **Settings**.
-2. Tap **Log dose** on the Tabletka tab. Search by name or brand, or pick a common entry.
+2. Tap **Log dose** on the Tabletka tab. Search by name, brand, alias or saved routine.
 3. Check the amount and unit. If you’re unsure, mark the amount as approximate or unknown.
 4. Under **When**, leave **Now** selected or tap **Exact date and time**. If you remember at
    lunch that you took something at 8:15 this morning, you can put it in the right place.
@@ -38,6 +38,10 @@ read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CS
 
 - **When did I last take it?** Open **Timeline** to see individual entries or **Grouped** to
   find the latest entry for each substance. **Sessions** brings nearby entries and notes together.
+- **Do two sessions belong together?** Open the newer one and tap **Combine with previous
+  session**. The option appears when the two sessions span less than 24 hours.
+- **Logged something twice?** Long-press a dose in a session, then tap any others you want to
+  remove. Tap the trash icon and confirm. Back clears the selection without deleting anything.
 - **What’s coming up?** In **Tools → My meds**, add a routine and turn on **Remind**. Allow
   notifications for Tabletka in Android settings. **Insights → Adherence calendar** shows what
   you logged each day, without streaks.

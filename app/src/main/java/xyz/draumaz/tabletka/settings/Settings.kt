@@ -20,9 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +68,63 @@ fun PaletteSheet(selected: Palette, dismiss: () -> Unit, choose: (Palette) -> Un
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsFooter(messages: SnackbarHostState, onCredits: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val linkFailed = stringResource(R.string.link_failed)
+    fun openLink(url: String) {
+        try {
+            uriHandler.openUri(url)
+        } catch (_: IllegalArgumentException) {
+            scope.launch { messages.showSnackbar(linkFailed) }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(
+            painterResource(R.drawable.mark), null,
+            Modifier.size(84.dp).background(paletteScheme(Palette.Lilac, false).primaryContainer, CircleShape),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMediumEmphasized)
+        SpringTextButton({ openLink("https://github.com/draumaz") }, Modifier.heightIn(min = 48.dp)) {
+            val version = stringResource(R.string.version, BuildConfig.VERSION_NAME)
+            val by = stringResource(R.string.footer_by)
+            val primary = MaterialTheme.colorScheme.primary
+            Text(
+                buildAnnotatedString {
+                    append("$version · $by ")
+                    withStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold)) { append("draumaz") }
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            stringResource(R.string.medical_disclaimer),
+            Modifier.padding(horizontal = 16.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        SpringTextButton(onCredits, Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.licenses))
+        }
+        SpringTextButton({ openLink("https://github.com/draumaz/tabletka") }, Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Rounded.Code, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.footer_source))
+        }
+        Spacer(Modifier.height(4.dp))
+        SpringFilledTonalButton({ openLink("https://ko-fi.com/draumaz") }, Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Rounded.Favorite, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.footer_support))
         }
     }
 }
@@ -170,25 +230,7 @@ fun PageScope.SettingsPage(
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.reset))
             }
-            Column(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(
-                    painterResource(R.drawable.mark), null,
-                    Modifier.size(84.dp).background(paletteScheme(Palette.Lilac, false).primaryContainer, CircleShape),
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMediumEmphasized, textAlign = TextAlign.Center)
-                Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    stringResource(R.string.medical_disclaimer),
-                    Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                SpringTextButton({ creditsOpen = true }) {
-                    Text(stringResource(R.string.licenses))
-                }
-            }
+            SettingsFooter(messages) { creditsOpen = true }
         },
     )
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.CombinationProduct
+import xyz.draumaz.tabletka.domain.DailyDoseItem
 import xyz.draumaz.tabletka.domain.LibraryMode
 import xyz.draumaz.tabletka.domain.SubstanceSummary
 import xyz.draumaz.tabletka.engine.SearchEngine
@@ -22,10 +23,12 @@ internal data class QuickMatches(
     val term: String,
     val substances: List<SubstanceSummary> = emptyList(),
     val combinations: List<CombinationProduct> = emptyList(),
+    val routines: List<Pair<String, List<DailyDoseItem>>> = emptyList(),
 )
 
 internal fun quickMatches(
     term: String, summaries: List<SubstanceSummary>, mode: LibraryMode, products: List<CombinationProduct>,
+    dailyItems: List<DailyDoseItem> = emptyList(),
 ): QuickMatches {
     if (term.isBlank()) return QuickMatches("")
     val substances = SearchEngine.search(term, summaries, mode, limit = 10)
@@ -34,18 +37,21 @@ internal fun quickMatches(
             product.canonicalName.contains(term, ignoreCase = true) ||
             product.aliases.any { it.contains(term, ignoreCase = true) }
     }.take(5).toList()
-    return QuickMatches(term, substances, combinations)
+    val routines = dailyItems.filter { it.routineName.contains(term, ignoreCase = true) }
+        .groupBy { it.routineName }.toList()
+    return QuickMatches(term, substances, combinations, routines)
 }
 
 @Composable
 internal fun rememberQuickMatches(
     term: String, summaries: List<SubstanceSummary>, mode: LibraryMode, products: List<CombinationProduct>,
+    dailyItems: List<DailyDoseItem>,
 ): QuickMatches {
     // Keep the last rows in place until their replacements arrive. A new key cancels
     // publication of the previous search, including when the user clears the field.
-    val results by produceState(QuickMatches(""), term, summaries, mode, products) {
-        value = if (term.isEmpty()) QuickMatches("") else withContext(Dispatchers.Default) {
-            quickMatches(term, summaries, mode, products)
+    val results by produceState(QuickMatches(""), term, summaries, mode, products, dailyItems) {
+        value = withContext(Dispatchers.Default) {
+            quickMatches(term, summaries, mode, products, dailyItems)
         }
     }
     return results
@@ -53,19 +59,24 @@ internal fun rememberQuickMatches(
 
 internal fun LazyListScope.matchRows(
     matches: QuickMatches, term: String,
-    onSubstance: (String) -> Unit, onCombination: (CombinationProduct) -> Unit, onCustom: (String) -> Unit,
+    onSubstance: (String) -> Unit, onCombination: (CombinationProduct) -> Unit,
+    onRoutine: (List<DailyDoseItem>) -> Unit, onCustom: (String) -> Unit,
 ) {
     if (matches.term.isEmpty()) return
     val current = matches.term == term
-    val count = matches.substances.size + matches.combinations.size
+    val count = matches.substances.size + matches.combinations.size + matches.routines.size
+    itemsIndexed(matches.routines, key = { _, r -> "routine:${r.first}" }) { index, (name, items) ->
+        MatchRow(name, "Routine · ${items.joinToString { it.substance }}",
+            index, count, true, current, Modifier.animateItem()) { onRoutine(items) }
+    }
     itemsIndexed(matches.substances, key = { _, s -> "sub:${s.id}:${s.normName}" }) { index, s ->
-        MatchRow(s.displayName, s.category.displayName, index, count, false, current, Modifier.animateItem()) {
+        MatchRow(s.displayName, s.category.displayName, matches.routines.size + index, count, false, current, Modifier.animateItem()) {
             onSubstance(s.canonicalName)
         }
     }
     itemsIndexed(matches.combinations, key = { _, c -> "combo:${c.id}" }) { index, c ->
         MatchRow(c.displayName, "Combo: ${c.components.joinToString(" + ") { it.substanceName }}",
-            matches.substances.size + index, count, true, current, Modifier.animateItem()) {
+            matches.routines.size + matches.substances.size + index, count, true, current, Modifier.animateItem()) {
             onCombination(c)
         }
     }

@@ -94,15 +94,8 @@ fun QuickLogSheet(
         pending.removeAt(0)
     }
 
-    val routines = remember(state.dailyItems) {
-        state.dailyItems.groupBy { it.routineName }.entries.toList()
-    }
-
-    val recents = remember(state.doses) {
-        state.doses.map { it.substance }.distinct().take(8)
-    }
-
-    val warnings = remember(
+    // The journal already shows active alerts. Compare the draft once it has an item.
+    val warnings = if (staged.isEmpty()) emptyList() else remember(
         staged.map { it.substance }, state.activeNow, interactionDb, state.summaries,
         state.profile.mutedInteractionPairs, state.profile.warnOnMildActive,
     ) {
@@ -151,7 +144,7 @@ fun QuickLogSheet(
         query = ""
     }
 
-    SheetFrame(dismiss) {
+    QuickLogFrame(dismiss) {
         val finishTyping = rememberFinishTyping()
         val searchSource = remember { MutableInteractionSource() }
         val focused by searchSource.collectIsFocusedAsState()
@@ -162,7 +155,9 @@ fun QuickLogSheet(
         }
 
         val term = query.trim()
-        val results = rememberQuickMatches(term, state.summaries, state.profile.libraryMode, combinationProducts)
+        val results = if (term.isEmpty()) null else rememberQuickMatches(
+            term, state.summaries, state.profile.libraryMode, combinationProducts, state.dailyItems,
+        )
         val expanded = focused || query.isNotEmpty() || staged.isNotEmpty() || next != null
         val bottom = WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
         // SheetFrame already reserves the status bar. Expand to that stable boundary.
@@ -173,62 +168,23 @@ fun QuickLogSheet(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp + bottom),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            item(key = "header") {
-                Text("Log dose", Modifier.semantics { heading() }.padding(bottom = 10.dp),
-                    style = MaterialTheme.typography.headlineMediumEmphasized)
-            }
             item(key = "search") {
-                Box(Modifier.padding(bottom = 10.dp)) {
+                Column(
+                    Modifier.padding(bottom = if (results != null) 9.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Log dose", Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineMediumEmphasized)
                     ItemSearchField(query, { query = it }, source = searchSource)
                 }
             }
-            if (term.isNotEmpty()) {
-                matchRows(results, term, ::pick, { finishTyping(); stageCombination(it) },
-                    { finishTyping(); onCreateCustom(it) })
-            } else {
-                item(key = "suggestions") {
-                    Column(Modifier.animateItem().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (routines.isNotEmpty()) {
-                            Text("Routines", style = MaterialTheme.typography.labelLargeEmphasized)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(routines) { (name, list) ->
-                                    SpringAssistChip(
-                                        onClick = { finishTyping(); stageRoutine(list) },
-                                        label = { Text("$name (${list.size})") },
-                                        leadingIcon = { Icon(Icons.Rounded.Medication, null, Modifier.size(16.dp)) },
-                                    )
-                                }
-                            }
-                        }
-                        // Favorites + Recents with Active PK badge
-                        val quick = (state.favorites.toList() + recents).distinct().take(10)
-                        if (quick.isNotEmpty()) {
-                            Text("Quick pick", style = MaterialTheme.typography.labelLargeEmphasized)
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(quick) { name ->
-                                    val active = state.activeNow.firstOrNull { it.substance.equals(name, true) }
-                                    SpringSuggestionChip(
-                                        onClick = { pick(name) },
-                                        label = {
-                                            Text(
-                                                if (active != null) "$name · ${active.remainingAmount.doseFormatted()}${active.unit}"
-                                                else name,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        // Popular defaults when journal is empty
-                        if (quick.isEmpty()) {
-                            val defaults = listOf("Caffeine", "Alcohol", "Ibuprofen", "Melatonin", "Amphetamine", "Cannabis")
-                            Text("Common entries", style = MaterialTheme.typography.labelLargeEmphasized)
-                            FlowRowCompat(defaults) { name ->
-                                SpringSuggestionChip(onClick = { pick(name) }, label = { Text(name) })
-                            }
-                        }
-                    }
-                }
+            if (results != null) {
+                matchRows(
+                    results, term, onSubstance = ::pick,
+                    onCombination = { finishTyping(); stageCombination(it) },
+                    onRoutine = { finishTyping(); stageRoutine(it); query = "" },
+                    onCustom = { finishTyping(); onCreateCustom(it) },
+                )
             }
 
             if (next != null) {
@@ -413,6 +369,22 @@ fun QuickLogSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Speed up the sheet's travel without changing the editor, scrim or dismissal. */
+@Composable
+private fun QuickLogFrame(dismiss: () -> Unit, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val sheetMotion = remember(motion) {
+        object : MotionScheme by motion {
+            override fun <T> defaultSpatialSpec() = spring<T>(dampingRatio = 0.8f, stiffness = 520f)
+        }
+    }
+    MaterialTheme(motionScheme = sheetMotion) {
+        SheetFrame(dismiss) {
+            MaterialTheme(motionScheme = motion, content = content)
         }
     }
 }

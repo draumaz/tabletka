@@ -212,6 +212,59 @@ class JournalDatabase(context: Context, val profileId: String) :
         writableDatabase.delete("doses", "id = ?", arrayOf(id))
     }
 
+    // Only write the link. Replacing a whole dose from a screen snapshot can
+    // overwrite an independent edit to its amount, time or notes.
+    private fun SQLiteDatabase.linkDoses(sessionId: String, doses: List<DoseEntry>) {
+        val link = ContentValues().apply { put("session_id", sessionId) }
+        for (dose in doses) {
+            check(update("doses", link, "id = ?", arrayOf(dose.id)) == 1)
+        }
+    }
+
+    fun deleteDoses(session: Session, ids: Set<String>) = writableDatabase.transaction {
+        val remaining = session.doses.filterNot { it.id in ids }
+        require(ids.isNotEmpty() && remaining.size + ids.size == session.doses.size)
+        for (id in ids) {
+            check(delete("doses", "id = ?", arrayOf(id)) == 1)
+        }
+        if (remaining.isEmpty()) {
+            delete("session_notes", "session_id = ?", arrayOf(session.id))
+            delete("session_meta", "id = ?", arrayOf(session.id))
+        } else {
+            // Keep the detail page and its notes even if the first or bridging dose went away.
+            linkDoses(session.id, remaining)
+        }
+    }
+
+    fun combineSessions(combined: Session, previousId: String) = writableDatabase.transaction {
+        linkDoses(combined.id, combined.doses)
+        upsertSessionMeta(combined)
+        for (note in combined.notes) upsertSessionNote(note)
+        delete("session_meta", "id = ?", arrayOf(previousId))
+    }
+
+    fun renameSession(session: Session) = writableDatabase.transaction {
+        linkDoses(session.id, session.doses)
+        upsertSessionMeta(session)
+    }
+
+    fun saveSessionNote(session: Session, note: SessionNote) = writableDatabase.transaction {
+        linkDoses(session.id, session.doses)
+        upsertSessionNote(note)
+        syncSummary(session, note.id, note)
+    }
+
+    // The legacy summary mirror must not bring back a deleted note on the next combine.
+    private fun syncSummary(session: Session, id: String, replacement: SessionNote?) {
+        val wasSummary = session.notes.any { it.id == id && it.kind == SessionNoteKind.SUMMARY }
+        val summary = when {
+            replacement?.kind == SessionNoteKind.SUMMARY -> replacement
+            wasSummary -> session.notes.firstOrNull { it.id != id && it.kind == SessionNoteKind.SUMMARY }
+            else -> return
+        }
+        upsertSessionMeta(session.copy(note = summary?.text?.takeIf { it.isNotBlank() }))
+    }
+
     fun loadSessionMeta(): Map<String, Session> {
         val notesBySession = loadSessionNotes().groupBy { it.sessionId }
         val out = HashMap<String, Session>()
@@ -251,7 +304,7 @@ class JournalDatabase(context: Context, val profileId: String) :
             put("check_in_offsets_json", JsonCodec.stringify(JsonCodec.arr(s.checkInOffsetsMinutes.map { JsonCodec.num(it) })))
             put("check_in_offered", if (s.checkInOffered) 1 else 0)
         }
-        writableDatabase.insertWithOnConflict("session_meta", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.replaceOrThrow("session_meta", null, cv)
     }
 
     fun loadSessionNotes(): List<SessionNote> {
@@ -298,11 +351,12 @@ class JournalDatabase(context: Context, val profileId: String) :
             put("descriptors_json", JsonCodec.stringify(JsonCodec.arr(n.descriptors.map { JsonCodec.str(it) })))
             put("heart_rate", n.heartRate)
         }
-        writableDatabase.insertWithOnConflict("session_notes", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        writableDatabase.replaceOrThrow("session_notes", null, cv)
     }
 
-    fun deleteSessionNote(id: String) {
-        writableDatabase.delete("session_notes", "id = ?", arrayOf(id))
+    fun deleteSessionNote(session: Session, id: String) = writableDatabase.transaction {
+        check(delete("session_notes", "id = ? AND session_id = ?", arrayOf(id, session.id)) == 1)
+        syncSummary(session, id, null)
     }
 
     fun loadDailyItems(): List<DailyDoseItem> = loadJsonTable("daily_items") { o ->

@@ -258,6 +258,9 @@ object ImportExportEngine {
                     title = s.str("title"),
                     note = s.str("note"),
                     checkInIntervalMinutes = s.int("checkInIntervalMinutes"),
+                    checkInOffsetsMinutes = s.arr("checkInOffsetsMinutes")?.items
+                        ?.mapNotNull { (it as? JsonValue.Num)?.value?.toInt() }.orEmpty(),
+                    checkInOffered = s.bool("checkInOffered") ?: false,
                     doses = sDoses,
                     notes = sNotes,
                 )
@@ -676,6 +679,8 @@ object ImportExportEngine {
         "title" to JsonCodec.str(s.title),
         "note" to JsonCodec.str(s.note),
         "checkInIntervalMinutes" to s.checkInIntervalMinutes?.let { JsonCodec.num(it) },
+        "checkInOffsetsMinutes" to JsonCodec.arr(s.checkInOffsetsMinutes.map { JsonCodec.num(it) }),
+        "checkInOffered" to JsonCodec.bool(s.checkInOffered),
         "doses" to JsonCodec.arr(s.doses.map { encodeDose(it) }),
         "notes" to JsonCodec.arr(s.notes.map { encodeNote(it) }),
     )

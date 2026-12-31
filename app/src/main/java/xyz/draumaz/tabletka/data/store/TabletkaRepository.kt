@@ -1,6 +1,8 @@
 package xyz.draumaz.tabletka.data.store
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -8,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import xyz.draumaz.tabletka.BuildConfig
 import xyz.draumaz.tabletka.data.backup.BackupCrypto
@@ -59,6 +63,7 @@ class TabletkaRepository(private val context: Context) {
     val reminders = ReminderScheduler(context)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sessionEdits = Mutex()
     private var journalDb: JournalDatabase = JournalDatabase(context, profiles.activeProfileId())
 
     private val _state = MutableStateFlow(JournalState())
@@ -290,32 +295,51 @@ class TabletkaRepository(private val context: Context) {
         }
     }
 
-    fun deleteDose(id: String) {
-        scope.launch {
-            journalDb.deleteDose(id)
-            reloadInternal()
+    // Serialize confirmations with their reload. A second tap or a stale dialog must
+    // never apply an old selection to a different session.
+    private suspend fun editSession(
+        expected: Session, edit: (JournalDatabase, JournalState) -> Unit,
+    ): Boolean = withContext(Dispatchers.IO) {
+        sessionEdits.withLock {
+            val snapshot = _state.value
+            val db = journalDb
+            if (snapshot.activeProfile.id != db.profileId || expected !in snapshot.sessions) return@withLock false
+            try {
+                edit(db, snapshot)
+                if (db === journalDb) reloadInternal()
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SQLiteException) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
         }
     }
 
-    fun updateSessionMeta(session: Session) {
-        scope.launch {
-            journalDb.upsertSessionMeta(session)
-            reloadInternal()
-        }
+    suspend fun deleteDoses(session: Session, ids: Set<String>) = editSession(session) { db, _ ->
+        check(ids.isNotEmpty() && session.doses.count { it.id in ids } == ids.size)
+        db.deleteDoses(session, ids)
     }
 
-    fun saveSessionNote(note: SessionNote) {
-        scope.launch {
-            journalDb.upsertSessionNote(note)
-            reloadInternal()
-        }
+    suspend fun combineSessions(current: Session, previous: Session) = editSession(current) { db, snapshot ->
+        check(SessionEditing.previousFor(current, snapshot.sessions) == previous)
+        db.combineSessions(SessionEditing.combine(current, previous), previous.id)
     }
 
-    fun deleteSessionNote(id: String) {
-        scope.launch {
-            journalDb.deleteSessionNote(id)
-            reloadInternal()
-        }
+    suspend fun renameSession(session: Session, title: String?) = editSession(session) { db, _ ->
+        db.renameSession(session.copy(title = title))
+    }
+
+    suspend fun saveSessionNote(session: Session, note: SessionNote) = editSession(session) { db, _ ->
+        check(note.sessionId == session.id)
+        db.saveSessionNote(session, note)
+    }
+
+    suspend fun deleteSessionNote(session: Session, id: String) = editSession(session) { db, _ ->
+        check(session.notes.any { it.id == id })
+        db.deleteSessionNote(session, id)
     }
 
     // --- Daily Meds / Routines ---
@@ -522,7 +546,9 @@ class TabletkaRepository(private val context: Context) {
             existingDedup.add(d.dedupKey)
         }
         for (s in bundle.sessions) {
-            if (!s.title.isNullOrBlank() || !s.note.isNullOrBlank()) journalDb.upsertSessionMeta(s)
+            if (!s.title.isNullOrBlank() || !s.note.isNullOrBlank() || s.checkInIntervalMinutes != null ||
+                s.checkInOffsetsMinutes.isNotEmpty() || s.checkInOffered
+            ) journalDb.upsertSessionMeta(s)
             for (n in s.notes) journalDb.upsertSessionNote(n)
         }
         for (item in bundle.dailyItems) journalDb.upsertDailyItem(item)

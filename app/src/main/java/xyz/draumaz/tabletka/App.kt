@@ -45,6 +45,15 @@ private sealed class SubScreen {
     data object DataStorageView : SubScreen()
 }
 
+// Keep a deleted detail visible for the outgoing slide, scoped to this visit
+// and profile. Navigation always follows the live journal.
+@Composable
+private fun <T : Any> retainDuringExit(screen: SubScreen, profileId: String, live: T?): T? {
+    var last by remember(screen, profileId) { mutableStateOf(live) }
+    if (live != null) SideEffect { last = live }
+    return live ?: last
+}
+
 @Composable
 fun App(
     prefs: Preferences,
@@ -66,6 +75,11 @@ fun App(
     }
     fun navigateUp() {
         detail = detail?.parent
+    }
+    fun editSession(operation: suspend () -> Boolean) {
+        scope.launch {
+            if (!operation()) messages.showSnackbar("Couldn’t update this session. Please try again.")
+        }
     }
 
     // QuickLog sheet state
@@ -222,7 +236,8 @@ fun App(
                 is SubScreen.SearchView -> LibraryPage()
                 is SubScreen.LibraryClass -> LibraryPage(family = activeSub.family)
                 is SubScreen.SessionView -> {
-                    val session = state.sessions.firstOrNull { it.id == activeSub.sessionId }
+                    val live = state.sessions.firstOrNull { it.id == activeSub.sessionId }
+                    val session = retainDuringExit(activeSub, state.activeProfile.id, live)
                     if (session != null) {
                         SessionDetailScreen(
                             session = session,
@@ -232,9 +247,11 @@ fun App(
                             halfLifeFor = halfLifeFor,
                             onBack = ::navigateUp,
                             onOpenEntry = { open(SubScreen.EntryView(it)) },
-                            onSaveSessionMeta = repository::updateSessionMeta,
-                            onSaveNote = repository::saveSessionNote,
-                            onDeleteNote = repository::deleteSessionNote,
+                            onRename = { editSession { repository.renameSession(session, it) } },
+                            onCombine = { editSession { repository.combineSessions(session, it) } },
+                            onDeleteDoses = { editSession { repository.deleteDoses(session, it) } },
+                            onSaveNote = { editSession { repository.saveSessionNote(session, it) } },
+                            onDeleteNote = { editSession { repository.deleteSessionNote(session, it) } },
                             onScheduleCheckIn = { mins ->
                                 repository.reminders.scheduleCheckIn(session.id, mins, state.notificationPrefs)
                                 scope.launch { messages.showSnackbar("Check-in scheduled in ${mins}m") }
@@ -254,25 +271,39 @@ fun App(
                                 startExport("tabletka-session.md") { md.toByteArray(Charsets.UTF_8) }
                             },
                         )
-                    } else {
+                    }
+                    if (live == null) {
                         LaunchedEffect(activeSub) {
                             if (detail?.screen == activeSub) navigateUp()
                         }
                     }
                 }
                 is SubScreen.EntryView -> {
-                    val entry = state.doses.firstOrNull { it.id == activeSub.entryId }
-                    if (entry != null) {
+                    val live = state.doses.firstOrNull { it.id == activeSub.entryId }
+                    val entry = retainDuringExit(activeSub, state.activeProfile.id, live)
+                    val owner = remember(activeSub, state.sessions) {
+                        state.sessions.firstOrNull { s -> s.doses.any { it.id == activeSub.entryId } }
+                    }
+                    val session = retainDuringExit(activeSub, state.activeProfile.id, owner)
+                    if (entry != null && session != null) {
                         EntryDetailScreen(
                             entry = entry,
+                            session = session,
                             onBack = ::navigateUp,
                             onSave = repository::updateDose,
-                            onDelete = repository::deleteDose,
+                            onDelete = { editSession { repository.deleteDoses(session, setOf(entry.id)) } },
                             onOpenSubstance = { open(SubScreen.SubstanceView(it)) },
                         )
-                    } else {
+                    }
+                    if (live == null) {
                         LaunchedEffect(activeSub) {
-                            if (detail?.screen == activeSub) navigateUp()
+                            if (detail?.screen == activeSub) {
+                                val parent = detail?.parent
+                                val sessionPage = parent?.screen as? SubScreen.SessionView
+                                detail = if (sessionPage != null && state.sessions.none { it.id == sessionPage.sessionId }) {
+                                    parent.parent
+                                } else parent
+                            }
                         }
                     }
                 }

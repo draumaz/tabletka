@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -54,11 +55,20 @@ private fun withKeyTap(action: () -> Unit): () -> Unit {
 
 @Composable
 internal fun Modifier.cardAction(
-    enabled: Boolean = true, pressedScale: Float = 0.97f, onClick: () -> Unit,
+    enabled: Boolean = true, pressedScale: Float = 0.97f,
+    onLongClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
-    return pressScale(source, pressedScale)
-        .clickable(source, ripple(), enabled = enabled, role = Role.Button, onClick = withKeyTap(onClick))
+    val scaled = pressScale(source, pressedScale)
+    return if (onLongClick == null) {
+        scaled.clickable(source, ripple(), enabled = enabled, role = Role.Button, onClick = withKeyTap(onClick))
+    } else {
+        scaled.combinedClickable(
+            source, ripple(), enabled = enabled, role = Role.Button,
+            onLongClickLabel = onLongClickLabel, onLongClick = withKeyTap(onLongClick),
+            hapticFeedbackEnabled = false, onClick = withKeyTap(onClick),
+        )
+    }
 }
 
 @Composable
