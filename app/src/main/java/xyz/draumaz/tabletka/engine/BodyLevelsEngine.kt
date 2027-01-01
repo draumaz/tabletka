@@ -53,6 +53,21 @@ object BodyLevelsEngine {
     const val ACTIVE_FLOOR = 0.03
     const val TAIL_HALF_LIVES = 14.0
 
+    // The chart and Active now both use fractionInBody with ka = 4 * ke.
+    // Solve once in half-lives so the projected end includes the absorption phase.
+    private val activeHalfLives: Double = run {
+        var low = 0.0
+        var high = TAIL_HALF_LIVES
+        repeat(32) {
+            val mid = (low + high) / 2
+            if (PkModel.fractionInBody(mid, PkModel.LN2) > ACTIVE_FLOOR) low = mid else high = mid
+        }
+        high
+    }
+
+    internal fun activeDurationMs(halfLifeMinutes: Double): Long =
+        kotlin.math.ceil(activeHalfLives * halfLifeMinutes * 60_000).toLong()
+
     /** Calculates currently active substances above the 3% active floor. */
     fun activeNow(
         entries: List<DoseEntry>,

@@ -191,13 +191,17 @@ fun JournalScreen(
                         }
                     }
                 } else {
-                    val activeSessionId = remember(state.activeNow, state.sessions) {
-                        BodyLevelsEngine.activeSessionId(state.activeNow, state.sessions)
+                    val activeSession = remember(state.activeNow, state.sessions) {
+                        val id = BodyLevelsEngine.activeSessionId(state.activeNow, state.sessions)
+                        state.sessions.firstOrNull { it.id == id }
                     }
                     ActiveNowHeroCard(
                         active = state.activeNow,
+                        session = activeSession,
+                        mode = state.profile.timelineCurveMode,
                         categoryFor = categoryFor,
-                        onOpenSession = activeSessionId?.let { id -> { onOpenSession(id) } },
+                        halfLifeFor = halfLifeFor,
+                        onOpenSession = onOpenSession,
                         onLogDose = { onOpenQuickLog(null) },
                     )
                 }
@@ -393,34 +397,53 @@ private fun EmptyJournal(mode: JournalViewMode, filtered: Boolean, modifier: Mod
 @Composable
 private fun ActiveNowHeroCard(
     active: List<ActiveSubstanceState>,
+    session: Session?,
+    mode: TimelineCurveMode,
     categoryFor: (String) -> SubstanceCategory,
-    onOpenSession: (() -> Unit)?,
+    halfLifeFor: (String) -> Double?,
+    onOpenSession: (String) -> Unit,
     onLogDose: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        Modifier.fillMaxWidth().cardAction(enabled = onOpenSession != null) { onOpenSession?.invoke() },
+        Modifier.fillMaxWidth().cardAction(enabled = session != null) { session?.let { onOpenSession(it.id) } },
         shape = RoundedCornerShape(40.dp),
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Active now", Modifier.weight(1f), style = MaterialTheme.typography.labelLargeEmphasized)
-                Text(
-                    "${active.size} modeled",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                )
-                if (onOpenSession != null) {
-                    Icon(Icons.Rounded.ChevronRight, "Open current session", Modifier.padding(start = 6.dp).size(20.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Active now", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelLargeEmphasized)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${active.size} modeled",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    )
+                    if (session != null) {
+                        Icon(Icons.Rounded.ChevronRight, "Open current session", Modifier.padding(start = 6.dp).size(20.dp))
+                    }
                 }
             }
+            if (session != null) {
+                val projection = rememberSessionProjection(session, categoryFor, halfLifeFor)
+                ActiveSessionChart(session, projection, mode)
+            }
             active.take(4).forEach { st ->
-                val dot = Color(SubstanceColorEngine.argbFor(st.substance, categoryFor(st.substance)))
+                val dot = colors.activeChartColor(Color(SubstanceColorEngine.argbFor(st.substance, categoryFor(st.substance))))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(10.dp).background(dot, CircleShape))
-                        Text(st.substance, Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(dot, CircleShape))
+                            Text(st.substance, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMediumEmphasized)
+                        }
                         val bacSuffix = st.estimatedBac?.let { " · BAC %.3f".format(it) }.orEmpty()
                         Text(
                             "est. ${st.remainingAmount.doseFormatted()} ${st.unit}$bacSuffix",
@@ -458,19 +481,9 @@ private fun LazyItemScope.SessionRowCard(
 ) {
     val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
     val uniqueSubs = remember(session.doses) { session.doses.map { it.substance }.distinct() }
-    val series = remember(session.id, session.doses, session.isMaintenance) {
-        if (session.isMaintenance) return@remember emptyList()
-        val start = session.startDateMs
-        val end = maxOf(session.lastDoseDateMs + 4L * 3_600_000L, start + 6L * 3_600_000L)
-        session.doses.groupBy { it.substance }.entries.take(3).map { (sub, list) ->
-            val cat = categoryFor(sub)
-            val hl = halfLifeFor(sub) ?: 240.0
-            val dur = DurationProfile(total = DurationRange(hl * 1.8, hl * 2.4)).fillingMissingPhases(cat)
-            val shp = TimelineCurveEngine.shapeParams(dur, cat)
-            val inputs = list.map { d -> TimelineCurveEngine.DoseCurveInput(d.timestampMs, d.effectiveEndMs, 0.7, shp) }
-            val pts = TimelineCurveEngine.sampleCombinedCurve(inputs, start, end, steps = 40)
-            ChartSeries(sub, Color(SubstanceColorEngine.argbFor(sub, cat)), pts.map { it.timestampMs to it.value })
-        }
+    val chart = if (session.isMaintenance) null else {
+        val projection = rememberSessionProjection(session, categoryFor, halfLifeFor)
+        rememberSessionChart(projection, compact = true)
     }
 
     Surface(Modifier.animateItem().fillMaxWidth().cardAction(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -501,9 +514,11 @@ private fun LazyItemScope.SessionRowCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!session.isMaintenance && series.isNotEmpty()) {
+            if (chart != null && chart.curves.isNotEmpty()) {
                 MultiCurveChart(
-                    series = series,
+                    series = chart.series,
+                    startMs = session.startDateMs,
+                    endMs = chart.endMs,
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     showFill = true,
                 )

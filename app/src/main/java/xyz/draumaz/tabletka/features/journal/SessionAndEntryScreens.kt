@@ -56,7 +56,6 @@ fun SessionDetailScreen(
     var editingNote by remember { mutableStateOf<SessionNote?>(null) }
     var showNewNote by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
-    var showBodyMode by rememberSaveable(session.id) { mutableStateOf(state.profile.timelineCurveMode) }
     var selection by rememberSaveable(session.id, session.doses) { mutableStateOf(emptySet<String>()) }
     val selecting = selection.isNotEmpty()
     var confirmDelete by remember(selection) { mutableStateOf(false) }
@@ -74,33 +73,14 @@ fun SessionDetailScreen(
     }
     var confirmCombine by remember(session, previous) { mutableStateOf(false) }
     val startMs = session.startDateMs
-    val endMs = maxOf(session.lastDoseDateMs + 6L * 3_600_000L, startMs + 8L * 3_600_000L)
-    var selectedMs by rememberSaveable(session.id, startMs, endMs) { mutableStateOf<Long?>(null) }
-
-    val colors = MaterialTheme.colorScheme
-    val curves = remember(session.id, session.doses, showBodyMode, colors) {
-        fun color(name: String) = Color(SubstanceColorEngine.argbFor(name, categoryFor(name)))
-        if (showBodyMode == TimelineCurveMode.BODY_AMOUNT) {
-            val samples = BodyLevelsEngine.sampleHistory(session.doses, startMs, endMs, categoryFor, halfLifeFor, 72)
-            val units = samples.groupBy({ it.substance }, { it.unit })
-            val variants = listOf(colors.primary, colors.secondary, colors.tertiary)
-            samples.map { s ->
-                val index = units.getValue(s.substance).indexOf(s.unit)
-                val ink = if (index == 0) color(s.substance) else variants[(index - 1) % variants.size]
-                SessionCurve(ChartSeries(s.substance, ink, s.normalizedPoints), s)
-            }
-        } else {
-            session.doses.groupBy { it.substance }.entries.map { (sub, list) ->
-                val cat = categoryFor(sub)
-                val hl = halfLifeFor(sub) ?: 240.0
-                val dur = DurationProfile(total = DurationRange(hl * 1.8, hl * 2.4)).fillingMissingPhases(cat)
-                val shp = TimelineCurveEngine.shapeParams(dur, cat)
-                val inputs = list.map { d -> TimelineCurveEngine.DoseCurveInput(d.timestampMs, d.effectiveEndMs, 0.7, shp) }
-                val pts = TimelineCurveEngine.sampleCombinedCurve(inputs, startMs, endMs, steps = 80)
-                SessionCurve(ChartSeries(sub, color(sub), pts.map { it.timestampMs to it.value }))
-            }
-        }
+    val projection = rememberSessionProjection(session, categoryFor, halfLifeFor)
+    val endMs = projection.amountEndMs
+    var mode by rememberSaveable(session.id) {
+        mutableStateOf(projection.initialMode(state.profile.timelineCurveMode, System.currentTimeMillis()))
     }
+    var selectedMs by rememberSaveable(session.id, startMs, endMs) { mutableStateOf<Long?>(null) }
+    var extended by rememberSaveable(session.id, startMs, endMs) { mutableStateOf(false) }
+    val chart = rememberSessionChart(projection, mode, extended = extended)
 
     val effects = remember(session.id, session.doses, startMs, endMs, state.profile.bodyWeightKg, state.customUnits) {
         SessionEffects(session, endMs, state.profile.bodyWeightKg, state.customUnits, categoryFor, halfLifeFor)
@@ -139,13 +119,23 @@ fun SessionDetailScreen(
             }
 
             item {
-                ChoiceStrip(TimelineCurveMode.entries, showBodyMode, { it.label }) { showBodyMode = it }
+                ChoiceStrip(TimelineCurveMode.entries, mode, { it.label }) { next ->
+                    // Keep a late marker visible when switching back to the shorter effect curve.
+                    // Hold this range throughout the drag so it never resizes under the finger.
+                    extended = next == TimelineCurveMode.EFFECT && (selectedMs ?: startMs) > projection.effectEndMs
+                    mode = next
+                }
             }
 
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                     SessionTimelineChart(
-                        session, curves, endMs, cursor, onSelect = { selectedMs = it }, modifier = Modifier.padding(16.dp),
+                        session, chart, cursor,
+                        onSelect = {
+                            selectedMs = it
+                            if (it == null) extended = false
+                        },
+                        modifier = Modifier.padding(16.dp),
                     )
                 }
             }

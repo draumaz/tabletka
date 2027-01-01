@@ -59,10 +59,11 @@ fun MultiCurveChart(
     noteMarkersMs: List<Long> = emptyList(),
     showFill: Boolean = true,
     doseMarkers: List<Pair<Long, Color>> = emptyList(),
+    guideColor: Color? = null,
 ) {
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    val nowColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-    val noteColor = MaterialTheme.colorScheme.tertiary
+    val gridColor = guideColor?.copy(alpha = 0.12f) ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val nowColor = (guideColor ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.55f)
+    val noteColor = guideColor ?: MaterialTheme.colorScheme.tertiary
     Canvas(modifier) {
         val w = size.width
         val h = size.height

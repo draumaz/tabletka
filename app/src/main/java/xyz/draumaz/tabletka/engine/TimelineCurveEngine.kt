@@ -155,10 +155,17 @@ object TimelineCurveEngine {
         applyDisplayGamma: Boolean = true,
     ): List<CurvePoint> {
         if (doses.isEmpty() || toMs <= fromMs || steps < 2) return emptyList()
-        // Include actual intake times between samples so the line stays flat before onset.
+        // Keep the true onset and crest even when a short curve shares a multi-day axis.
         val times = sortedSetOf<Long>()
         for (i in 0 until steps) times += fromMs + ((toMs - fromMs) * i) / (steps - 1)
-        for (dose in doses) if (dose.startMs in fromMs..toMs) times += dose.startMs
+        for (dose in doses) {
+            if (dose.startMs in fromMs..toMs) times += dose.startMs
+            val span = (dose.endMs - dose.startMs).coerceAtLeast(0L)
+            val crest = dose.startMs + span / 2 + (dose.shape.crestTime * 60_000).toLong()
+            val tail = dose.startMs + span + (dose.shape.totalEnd * 60_000).toLong()
+            if (crest in fromMs..toMs) times += crest
+            if (tail in fromMs..toMs) times += tail
+        }
         val ts = times.toLongArray()
         val raw = DoubleArray(ts.size)
         var peak = 0.0
