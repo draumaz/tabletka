@@ -75,10 +75,17 @@ fun SessionDetailScreen(
     val startMs = session.startDateMs
     val endMs = maxOf(session.lastDoseDateMs + 6L * 3_600_000L, startMs + 8L * 3_600_000L)
 
-    val series = remember(session.id, session.doses, showBodyMode) {
+    val colors = MaterialTheme.colorScheme
+    val curves = remember(session.id, session.doses, showBodyMode, colors) {
+        fun color(name: String) = Color(SubstanceColorEngine.argbFor(name, categoryFor(name)))
         if (showBodyMode == TimelineCurveMode.BODY_AMOUNT) {
-            BodyLevelsEngine.sampleHistory(session.doses, startMs, endMs, categoryFor, halfLifeFor, 72).map { s ->
-                ChartSeries(s.substance, Color(SubstanceColorEngine.argbFor(s.substance, categoryFor(s.substance))), s.normalizedPoints)
+            val samples = BodyLevelsEngine.sampleHistory(session.doses, startMs, endMs, categoryFor, halfLifeFor, 72)
+            val units = samples.groupBy({ it.substance }, { it.unit })
+            val variants = listOf(colors.primary, colors.secondary, colors.tertiary)
+            samples.map { s ->
+                val index = units.getValue(s.substance).indexOf(s.unit)
+                val ink = if (index == 0) color(s.substance) else variants[(index - 1) % variants.size]
+                SessionCurve(ChartSeries(s.substance, ink, s.normalizedPoints), s)
             }
         } else {
             session.doses.groupBy { it.substance }.entries.map { (sub, list) ->
@@ -88,7 +95,7 @@ fun SessionDetailScreen(
                 val shp = TimelineCurveEngine.shapeParams(dur, cat)
                 val inputs = list.map { d -> TimelineCurveEngine.DoseCurveInput(d.timestampMs, d.effectiveEndMs, 0.7, shp) }
                 val pts = TimelineCurveEngine.sampleCombinedCurve(inputs, startMs, endMs, steps = 80)
-                ChartSeries(sub, Color(SubstanceColorEngine.argbFor(sub, cat)), pts.map { it.timestampMs to it.value })
+                SessionCurve(ChartSeries(sub, color(sub), pts.map { it.timestampMs to it.value }))
             }
         }
     }
@@ -137,18 +144,7 @@ fun SessionDetailScreen(
 
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SessionTimelineChart(session, series, endMs)
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            series.take(4).forEach { s ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Box(Modifier.size(8.dp).background(s.color, CircleShape))
-                                    Text(s.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
+                    SessionTimelineChart(session, curves, endMs, Modifier.padding(16.dp))
                 }
             }
 
@@ -160,12 +156,13 @@ fun SessionDetailScreen(
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Modeled effect estimates", style = MaterialTheme.typography.titleMediumEmphasized)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.padding(end = 8.dp)) {
                                     Text("Mood", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(peakMood.moodWord, style = MaterialTheme.typography.titleSmallEmphasized)
                                 }
-                                Column {
+                                Column(Modifier.padding(end = 8.dp)) {
                                     Text("Focus", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(peakFocus.focusWord, style = MaterialTheme.typography.titleSmallEmphasized)
                                 }

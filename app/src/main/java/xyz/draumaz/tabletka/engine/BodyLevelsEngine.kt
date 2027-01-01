@@ -33,6 +33,14 @@ data class BodyLevelSeries(
         get() = if (peakAmount > 1e-9) points.map { it.first to (it.second / peakAmount) } else points
 }
 
+/** The common unit and amount for combining entries on a single body-load curve. */
+internal fun DoseEntry.bodyLoadQuantity(): Pair<String, Double> =
+    when (val q = DoseQuantity.parse(amount, unit, substance)) {
+        is DoseQuantity.Mass -> "mg" to q.milligrams
+        is DoseQuantity.Volume -> "mL" to q.milliliters
+        is DoseQuantity.Count -> q.normalizedUnit to q.count
+    }
+
 data class SteadyStateResult(
     val points: List<Pair<Double, Double>>, // (hours, mgInBody)
     val peakMg: Double,
@@ -160,36 +168,51 @@ object BodyLevelsEngine {
         halfLifeMinFor: (String) -> Double?,
         targetPoints: Int = 96,
     ): List<BodyLevelSeries> {
-        if (endMs <= startMs) return emptyList()
+        if (endMs <= startMs || targetPoints < 2) return emptyList()
         val eligible = entries.filter {
             !it.route.isLocalOnly && !it.isUnknownDose &&
                 categoryFor(it.substance).modelsBodyLoad &&
                 it.timestampMs <= endMs
         }
-        val bySub = eligible.groupBy { it.substance }
-        return bySub.mapNotNull { (name, doses) ->
+        // Keep incompatible units separate. The chart exposes these amounts directly.
+        data class SampleDose(val timeMs: Long, val amount: Double)
+        val groups = linkedMapOf<Pair<String, String>, MutableList<SampleDose>>()
+        for (entry in eligible) {
+            val (unit, amount) = entry.bodyLoadQuantity()
+            groups.getOrPut(entry.substance to unit) { mutableListOf() }.add(SampleDose(entry.timestampMs, amount))
+        }
+        return groups.mapNotNull { (key, doses) ->
+            val (name, unit) = key
             val hlMin = halfLifeMinFor(name) ?: return@mapNotNull null
             if (hlMin <= 0.0) return@mapNotNull null
             val ke = PkModel.eliminationRate(hlMin)
             val ka = 4.0 * ke
             val cutoffMs = (TAIL_HALF_LIVES * hlMin * 60_000.0).toLong()
-            val relevant = doses.filter { it.timestampMs >= startMs - cutoffMs }
+            val relevant = doses.filter { it.timeMs >= startMs - cutoffMs }
             if (relevant.isEmpty()) return@mapNotNull null
-            val pts = ArrayList<Pair<Long, Double>>(targetPoints)
-            var peak = 0.0
+            val times = sortedSetOf<Long>()
             for (i in 0 until targetPoints) {
-                val tMs = startMs + ((endMs - startMs) * i) / (targetPoints - 1).coerceAtLeast(1)
+                times += startMs + ((endMs - startMs) * i) / (targetPoints - 1)
+            }
+            // The amount jumps at intake. Sample both sides so interpolation never
+            // attributes part of the dose to a time before it was taken.
+            for (dose in relevant) {
+                if (dose.timeMs > startMs) times += dose.timeMs - 1
+                if (dose.timeMs >= startMs) times += dose.timeMs
+            }
+            val pts = ArrayList<Pair<Long, Double>>(times.size)
+            var peak = 0.0
+            for (tMs in times) {
                 var sum = 0.0
                 for (d in relevant) {
-                    val ageMin = (tMs - d.timestampMs) / 60_000.0
-                    if (ageMin <= 0.0 || ageMin > TAIL_HALF_LIVES * hlMin) continue
-                    val mg = DoseQuantity.parse(d.amount, d.unit, d.substance).toMilligrams() ?: d.amount
-                    sum += mg * PkModel.fractionInBody(ageMin, ke, ka)
+                    val ageMin = (tMs - d.timeMs) / 60_000.0
+                    if (ageMin < 0.0 || ageMin > TAIL_HALF_LIVES * hlMin) continue
+                    sum += d.amount * PkModel.fractionInBody(ageMin, ke, ka)
                 }
                 if (sum > peak) peak = sum
                 pts.add(tMs to sum)
             }
-            if (peak <= 1e-6) null else BodyLevelSeries(name, "mg", pts, peak)
+            if (peak <= 1e-6) null else BodyLevelSeries(name, unit, pts, peak)
         }.sortedByDescending { it.peakAmount }
     }
 

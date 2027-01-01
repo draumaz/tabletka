@@ -1,27 +1,19 @@
 package xyz.draumaz.tabletka.features.journal
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
@@ -31,16 +23,20 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
-import xyz.draumaz.tabletka.design.ChartSeries
-import xyz.draumaz.tabletka.design.MultiCurveChart
-import xyz.draumaz.tabletka.design.chartX
-import xyz.draumaz.tabletka.design.rememberKeyTap
+import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.Session
+import xyz.draumaz.tabletka.engine.BodyLevelSeries
+import xyz.draumaz.tabletka.engine.bodyLoadQuantity
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
+internal data class SessionCurve(val line: ChartSeries, val body: BodyLevelSeries? = null)
+
 @Composable
-internal fun SessionTimelineChart(session: Session, series: List<ChartSeries>, endMs: Long) {
+internal fun SessionTimelineChart(
+    session: Session, curves: List<SessionCurve>, endMs: Long, modifier: Modifier = Modifier,
+) {
+    val series = remember(curves) { curves.map { it.line } }
     val startMs = session.startDateMs
     val clock = remember(endMs) {
         flow {
@@ -57,58 +53,78 @@ internal fun SessionTimelineChart(session: Session, series: List<ChartSeries>, e
     val ticks = remember(session, endMs, nowMs, zone) { sessionTicks(session, endMs, nowMs, zone) }
     val notes = remember(session.notes) { session.notes.map { it.timestampMs } }
     val fallback = MaterialTheme.colorScheme.onSurfaceVariant
-    val markers = remember(session.doses, series, fallback) {
-        val colors = series.associate { it.label to it.color }
-        session.doses.map { it.timestampMs to (colors[it.substance] ?: fallback) }
+    val markers = remember(session.doses, curves, fallback) {
+        val byName = curves.groupBy { it.line.label }
+        session.doses.map { dose ->
+            val options = byName[dose.substance].orEmpty()
+            val curve = if (options.size <= 1) options.singleOrNull() else {
+                val unit = dose.bodyLoadQuantity().first
+                options.firstOrNull { it.body?.unit == unit }
+            }
+            dose.timestampMs to (curve?.line?.color ?: fallback)
+        }
     }
 
-    var focus by remember(session) { mutableStateOf<SessionTick?>(null) }
-    val focused = focus?.takeIf { it in ticks }
-    val priority = if (focused == null) ticks else listOf(focused) + (ticks - focused)
-    val accent = MaterialTheme.colorScheme.primary
+    var selectedMs by rememberSaveable(session.id, startMs, endMs) { mutableStateOf<Long?>(null) }
+    val timeMs = selectedMs
+    val focused = ticks.firstOrNull { it.timeMs == timeMs && it.kind != TickKind.CLOCK }
+    val priority = remember(ticks, focused) { if (focused == null) ticks else listOf(focused) + (ticks - focused) }
+    val label = timeMs?.let { sessionTimeLabel(it, startMs, zone) }
+    val readings = if (timeMs == null) emptyList() else curves.mapNotNull { it.readAt(timeMs) }
+    val colors = MaterialTheme.colorScheme
     val tap = rememberKeyTap()
-    Column(Modifier.pointerInput(ticks, tap) {
-        detectTapGestures { position ->
-            val hit = nearestMilestone(ticks, startMs, endMs, size.width.toFloat(), position.x, 24.dp.toPx())
-            if (hit != null || focus != null) tap()
-            focus = if (hit == focus) null else hit
-        }
-    }) {
-        // TalkBack can step through even the markers that are too close to tap separately.
-        val next = ticks.asSequence()
-            .filter { it.kind != TickKind.CLOCK && (focused == null || it.timeMs > focused.timeMs) }
-            .minByOrNull { it.timeMs }
-        Crossfade(
-            series,
-            modifier = Modifier.semantics {
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.scrubTimeline(ticks, startMs, endMs, timeMs) { selectedMs = it }) {
+            Box(Modifier.fillMaxWidth().height(170.dp).semantics {
                 contentDescription = "Session timeline"
-                if (focused != null) stateDescription = "${focused.kind.description} at ${focused.text}"
+                if (label != null) {
+                    stateDescription = listOfNotNull(focused?.kind?.description, label).joinToString(" ") +
+                        readings.joinToString(separator = "") { ", ${it.line.label} ${it.value}" }
+                }
+                // Keep the individual milestones accessible even if they share a pixel.
+                val next = ticks.asSequence()
+                    .filter { it.kind != TickKind.CLOCK && (timeMs == null || it.timeMs > timeMs) }
+                    .minByOrNull { it.timeMs }
                 onClick(if (next == null) "Clear marker" else "Next marker") {
                     tap()
-                    focus = next
+                    selectedMs = next?.timeMs
                     true
                 }
-            },
-            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-            label = "timeline model",
-        ) { curves ->
-            MultiCurveChart(
-                series = curves,
-                startMs = startMs,
-                endMs = endMs,
-                nowMs = nowMs,
-                noteMarkersMs = notes,
-                doseMarkers = markers,
-                modifier = Modifier.fillMaxWidth().height(170.dp).drawWithContent {
-                    drawContent()
-                    if (focused != null) {
-                        val x = chartX(focused.timeMs, startMs, endMs, size.width)
-                        drawLine(accent, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                progressBarRangeInfo = ProgressBarRangeInfo(chartX(timeMs ?: startMs, startMs, endMs, 1f), 0f..1f)
+                setProgress { fraction ->
+                    selectedMs = sessionTimeAt(fraction, 1f, startMs, endMs)
+                    true
+                }
+            }) {
+                Crossfade(series, Modifier.graphicsLayer(), animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    label = "timeline model") { lines ->
+                    MultiCurveChart(
+                        series = lines,
+                        startMs = startMs,
+                        endMs = endMs,
+                        nowMs = nowMs,
+                        noteMarkersMs = notes,
+                        doseMarkers = markers,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                // Draw only the moving guide and dots when scrubbing across a static plot.
+                if (timeMs != null) {
+                    Canvas(Modifier.matchParentSize()) {
+                        val x = chartX(timeMs, startMs, endMs, size.width)
+                        drawLine(colors.primary, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                        for (reading in readings) {
+                            val center = Offset(x, curveY(reading.level, size.height, CurvePadding.toPx()))
+                            drawCircle(colors.surfaceContainer, 6.dp.toPx(), center)
+                            drawCircle(reading.line.color, 4.dp.toPx(), center)
+                        }
                     }
-                },
-            )
+                }
+            }
+            TimeLabels(priority, startMs, endMs, focused)
         }
-        TimeLabels(priority, startMs, endMs, focused)
+        SessionReadout(curves, label, readings) { selectedMs = null }
     }
 }
 

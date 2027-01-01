@@ -1,11 +1,14 @@
 package xyz.draumaz.tabletka.features.journal
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.*
 import org.junit.Test
+import xyz.draumaz.tabletka.design.ChartSeries
 import xyz.draumaz.tabletka.design.chartX
 import xyz.draumaz.tabletka.domain.DoseEntry
 import xyz.draumaz.tabletka.domain.Session
 import xyz.draumaz.tabletka.domain.SessionNote
+import xyz.draumaz.tabletka.engine.BodyLevelSeries
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -70,6 +73,60 @@ class SessionTimeAxisTest {
         assertEquals("03:30 +1", ticks.single { it.kind == TickKind.NOW }.text)
         assertEquals("06:30 +1", ticks.single { it.kind == TickKind.END }.text)
         assertFalse(ticks.any { it.text.startsWith("02:") })
+        assertEquals("01:45 +1", sessionTimeLabel(night + 135 * minute, night, zone))
+        assertEquals("03:00 +1", sessionTimeLabel(night + 150 * minute, night, zone))
+    }
+
+    @Test fun scrubCoordinatesRoundTripAndClampBeyondBothEdges() {
+        for (time in listOf(start, start + 3 * hour, start + 253 * minute, end)) {
+            val x = chartX(time, start, end, 902f)
+            assertEquals(time.toDouble(), sessionTimeAt(x, 902f, start, end).toDouble(), 2.0)
+        }
+        assertEquals(start, sessionTimeAt(-50f, 902f, start, end))
+        assertEquals(end, sessionTimeAt(1024f, 902f, start, end))
+        assertEquals(start, sessionTimeAt(40f, 0f, start, end))
+        assertEquals(start, sessionTimeAt(40f, 200f, start, start))
+    }
+
+    @Test fun scrubInterpolatesAcrossIrregularSamplesWithoutExtrapolation() {
+        val points = listOf(start to 0.0, start + 5 * minute to 1.0, end to 0.25)
+        assertEquals(0.0, levelAt(points, start)!!, 0.0)
+        assertEquals(0.6, levelAt(points, start + 3 * minute)!!, 1e-9)
+        assertEquals(1.0, levelAt(points, start + 5 * minute)!!, 0.0)
+        assertEquals(0.25, levelAt(points, end)!!, 0.0)
+        assertNull(levelAt(points, end + 1))
+        assertNull(levelAt(points, start - 1))
+        assertNull(levelAt(emptyList(), start))
+    }
+
+    @Test fun sameCursorPositionReportsCurvePercentageOrEstimatedAmountInItsOwnUnit() {
+        val amounts = BodyLevelSeries("Example", "mL", listOf(start to 8.0, end to 0.0), 8.0)
+        val line = ChartSeries(amounts.substance, Color.Red, amounts.normalizedPoints)
+        val time = start + 5 * hour
+        val effect = SessionCurve(line).readAt(time)!!
+        val amount = SessionCurve(line, amounts).readAt(time)!!
+        assertEquals(0.375, amount.level, 1e-9)
+        assertEquals(effect.level, amount.level, 0.0)
+        assertEquals("38% of peak", effect.value)
+        assertEquals("3 mL", amount.value)
+        assertNull(SessionCurve(line).readAt(end + 1))
+    }
+
+    @Test fun ticksOnlyOnMilestoneCrossingsInBothDirections() {
+        val ticks = sessionTicks(session, end, start + 6 * hour, ZoneOffset.UTC)
+        val tracker = MilestoneTracker(ticks, start)
+        assertFalse(tracker.moveTo(start + 115 * minute, 100)) // Passed a clock guide only.
+        assertTrue(tracker.moveTo(start + 2 * hour, 180)) // Land exactly on a note.
+        assertFalse(tracker.moveTo(start + 2 * hour, 240))
+        assertFalse(tracker.moveTo(start + 150 * minute, 320))
+        assertTrue(tracker.moveTo(start + 190 * minute, 400)) // Crossed a dose between events.
+        assertFalse(tracker.moveTo(start + 179 * minute, 411)) // Coalesce jitter.
+        assertTrue(tracker.moveTo(start + 4 * hour, 540))
+        assertTrue(tracker.moveTo(start + 7 * hour, 610)) // Now.
+        assertTrue(tracker.moveTo(end, 700))
+        assertTrue(tracker.moveTo(start + 5 * hour, 850)) // Back across now.
+        assertTrue(tracker.moveTo(start, 1000)) // Fast sweep across several markers.
+        assertFalse(tracker.moveTo(start + minute, 1120))
     }
 
     @Test fun tappingACrowdedMilestoneMakesItsTimestampVisibleWithoutMovingItsTick() {

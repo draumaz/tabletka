@@ -11,6 +11,34 @@ import xyz.draumaz.tabletka.domain.SubstanceCategory
 import kotlin.math.abs
 
 class PkPdEnginesTest {
+    @Test fun bodyHistoryStepsAtEachIntakeAndPreservesCompatibleUnits() {
+        val start = 1_800_000_000_000L
+        val t = start + 23 * 60_000L
+        val entry = DoseEntry("a", "Example", 1.0, "mg", timestampMs = start)
+        val entries = listOf(
+            entry,
+            entry.copy(id = "b", amount = 0.001, unit = "g", timestampMs = t),
+            entry.copy(id = "c", amount = 0.005, unit = "L", timestampMs = t),
+            entry.copy(id = "d", amount = 1.0, unit = "mL", timestampMs = t),
+            entry.copy(id = "e", amount = 2.0, unit = "capsule", timestampMs = t),
+            entry.copy(id = "f", amount = 3.0, unit = "tabs", timestampMs = t),
+            entry.copy(id = "g", amount = 5.0, unit = "mg", isUnknownDose = true),
+        )
+        val lines = BodyLevelsEngine.sampleHistory(entries, start, start + 6 * 3_600_000L,
+            { SubstanceCategory.STIMULANT }, { 180.0 }, targetPoints = 12).associateBy { it.unit }
+        assertEquals(setOf("mg", "mL", "caps", "tabs"), lines.keys)
+        val mass = lines.getValue("mg").points.toMap()
+        assertEquals(1.0, mass.getValue(start), 1e-9)
+        assertEquals(1.0, mass.getValue(t) - mass.getValue(t - 1), 1e-6)
+        assertEquals(6.0, lines.getValue("mL").peakAmount, 1e-9)
+        assertEquals(2.0, lines.getValue("caps").peakAmount, 1e-9)
+        assertEquals(3.0, lines.getValue("tabs").peakAmount, 1e-9)
+        for (line in lines.values) {
+            assertTrue(line.points.zipWithNext().all { (left, right) -> left.first < right.first })
+            if (line.unit != "mg") assertEquals(0.0, line.points.toMap().getValue(t - 1), 0.0)
+        }
+    }
+
     @Test fun activeCardOpensTheLatestContributingSessionByDoseId() {
         val now = 1_800_000_000_000L
         val recent = DoseEntry("active", "Example", 1.0, timestampMs = now - 10 * 60_000L, sessionId = "current")

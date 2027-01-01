@@ -44,6 +44,11 @@ data class ChartSeries(
     val points: List<Pair<Long, Double>>, // (timestampMs, normalized 0..1)
 )
 
+internal val CurvePadding = 6.dp
+
+internal fun curveY(level: Double, height: Float, pad: Float): Float =
+    pad + (height - 2 * pad).coerceAtLeast(1f) * (1f - level.toFloat().coerceIn(0f, 1f))
+
 @Composable
 fun MultiCurveChart(
     series: List<ChartSeries>,
@@ -61,7 +66,7 @@ fun MultiCurveChart(
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val padY = 6.dp.toPx()
+        val padY = CurvePadding.toPx()
         val usableH = (h - padY * 2).coerceAtLeast(1f)
         fun xAt(timeMs: Long) = chartX(timeMs, startMs, endMs, w)
 
@@ -79,7 +84,7 @@ fun MultiCurveChart(
             var lastX = 0f
             s.points.forEachIndexed { i, (ts, v) ->
                 val x = xAt(ts)
-                val y = padY + usableH * (1f - v.toFloat().coerceIn(0f, 1f))
+                val y = curveY(v, h, padY)
                 if (i == 0) {
                     firstX = x
                     linePath.moveTo(x, y)
@@ -106,7 +111,7 @@ fun MultiCurveChart(
             )
             // Session curves share a sampling start even when the doses were hours apart.
             if (doseMarkers.isEmpty()) {
-                drawCircle(s.color, radius = 3.dp.toPx(), center = Offset(firstX, padY + usableH * (1f - s.points.first().second.toFloat().coerceIn(0f, 1f))))
+                drawCircle(s.color, radius = 3.dp.toPx(), center = Offset(firstX, curveY(s.points.first().second, h, padY)))
             }
         }
 

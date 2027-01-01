@@ -7,6 +7,18 @@ import xyz.draumaz.tabletka.domain.DurationRange
 import xyz.draumaz.tabletka.domain.SubstanceCategory
 
 class TimelineAndEffectEngineTest {
+    @Test fun effectCurveIncludesActualFirstIntakeBetweenRegularSamples() {
+        val duration = DurationProfile(total = DurationRange(120.0, 150.0))
+        val shape = TimelineCurveEngine.shapeParams(duration, SubstanceCategory.STIMULANT)
+        val first = 13 * 60_000L
+        val points = TimelineCurveEngine.sampleCombinedCurve(
+            listOf(TimelineCurveEngine.DoseCurveInput(first, first, 0.7, shape)), 0L, 3_600_000L, steps = 5,
+        )
+        assertEquals(0.0, points.single { it.timestampMs == first }.value, 0.0)
+        assertTrue(points.all { it.timestampMs >= first || it.value == 0.0 })
+        assertTrue(points.any { it.timestampMs > first && it.value > 0 })
+    }
+
     @Test fun hillRedoseEquivalenceAndShapeBounds() {
         // 4 x 20 mg == 1 x 80 mg
         val split = TimelineCurveEngine.hillSuperpose(0.25 + 0.25 + 0.25 + 0.25)

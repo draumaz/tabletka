@@ -155,12 +155,14 @@ object TimelineCurveEngine {
         applyDisplayGamma: Boolean = true,
     ): List<CurvePoint> {
         if (doses.isEmpty() || toMs <= fromMs || steps < 2) return emptyList()
-        val raw = DoubleArray(steps)
-        val ts = LongArray(steps)
+        // Include actual intake times between samples so the line stays flat before onset.
+        val times = sortedSetOf<Long>()
+        for (i in 0 until steps) times += fromMs + ((toMs - fromMs) * i) / (steps - 1)
+        for (dose in doses) if (dose.startMs in fromMs..toMs) times += dose.startMs
+        val ts = times.toLongArray()
+        val raw = DoubleArray(ts.size)
         var peak = 0.0
-        for (i in 0 until steps) {
-            val tMs = fromMs + ((toMs - fromMs) * i) / (steps - 1)
-            ts[i] = tMs
+        for ((i, tMs) in ts.withIndex()) {
             var sumMag = 0.0
             for (d in doses) {
                 val elapsedMin = (tMs - d.startMs) / 60_000.0
@@ -173,9 +175,9 @@ object TimelineCurveEngine {
             raw[i] = y
             if (y > peak) peak = y
         }
-        if (peak <= 1e-6) return List(steps) { CurvePoint(ts[it], 0.0) }
+        if (peak <= 1e-6) return ts.map { CurvePoint(it, 0.0) }
         val norm = if (applyDisplayGamma) min(1.0 / peak, 20.0) else 1.0
-        return List(steps) { i ->
+        return List(ts.size) { i ->
             val v = (raw[i] * norm).coerceIn(0.0, 1.0)
             CurvePoint(ts[i], if (applyDisplayGamma) compressDisplayAmplitude(v) else v)
         }

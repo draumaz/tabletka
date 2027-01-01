@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** Priority order for labels that compete for the same space. */
 internal enum class TickKind(val priority: Int, val description: String) {
@@ -17,20 +18,25 @@ internal enum class TickKind(val priority: Int, val description: String) {
 
 internal data class SessionTick(val timeMs: Long, val kind: TickKind, val text: String)
 
+private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+internal fun sessionTimeLabel(timeMs: Long, startMs: Long, zone: ZoneId): String {
+    val time = Instant.ofEpochMilli(timeMs).atZone(zone)
+    val firstDay = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
+    val days = time.toLocalDate().toEpochDay() - firstDay.toEpochDay()
+    return clockFormat.format(time) + if (days > 0) " +$days" else ""
+}
+
 internal fun sessionTicks(
     session: Session, endMs: Long, nowMs: Long, zone: ZoneId,
 ): List<SessionTick> {
     val startMs = session.startDateMs
     if (endMs <= startMs) return emptyList()
     val start = Instant.ofEpochMilli(startMs).atZone(zone)
-    val clock = DateTimeFormatter.ofPattern("HH:mm")
     val ticks = mutableListOf<SessionTick>()
     fun mark(ms: Long, kind: TickKind) {
         if (ms !in startMs..endMs) return
-        val time = Instant.ofEpochMilli(ms).atZone(zone)
-        val days = time.toLocalDate().toEpochDay() - start.toLocalDate().toEpochDay()
-        val suffix = if (days > 0) " +$days" else ""
-        ticks += SessionTick(ms, kind, clock.format(time) + suffix)
+        ticks += SessionTick(ms, kind, sessionTimeLabel(ms, startMs, zone))
     }
 
     mark(startMs, TickKind.START)
@@ -60,6 +66,42 @@ internal fun sessionTicks(
     }
     return ticks.sortedWith(compareBy<SessionTick> { it.kind.priority }.thenByDescending { it.timeMs })
         .distinctBy { Math.floorDiv(it.timeMs, 60_000L) }
+}
+
+/** Inverse of chartX. Keep following a drag even when it leaves the plot. */
+internal fun sessionTimeAt(x: Float, width: Float, startMs: Long, endMs: Long): Long {
+    if (width <= 0f || !x.isFinite() || endMs <= startMs) return startMs
+    return startMs + ((x.toDouble() / width).coerceIn(0.0, 1.0) * (endMs - startMs)).roundToLong()
+}
+
+/** Use the actual line segments, including irregular samples on either side of a dose. */
+internal fun levelAt(points: List<Pair<Long, Double>>, timeMs: Long): Double? {
+    if (points.isEmpty() || timeMs !in points.first().first..points.last().first) return null
+    val index = points.binarySearch { it.first.compareTo(timeMs) }
+    if (index >= 0) return points[index].second
+    val next = -index - 1
+    val (leftMs, left) = points[next - 1]
+    val (rightMs, right) = points[next]
+    val fraction = (timeMs - leftMs).toDouble() / (rightMs - leftMs)
+    return left + (right - left) * fraction
+}
+
+/** One gesture owns a fixed set of milestones, even if the live clock rolls over. */
+internal class MilestoneTracker(ticks: List<SessionTick>, downMs: Long) {
+    private val milestones = ticks.filter { it.kind != TickKind.CLOCK }.map { it.timeMs }
+    private var previousMs = downMs
+    private var lastTickUptime: Long? = null
+
+    fun moveTo(timeMs: Long, uptimeMs: Long): Boolean {
+        val from = previousMs
+        previousMs = timeMs
+        // Include arrival, exclude departure. Coalesce clusters and slight finger jitter.
+        val last = lastTickUptime
+        if (from == timeMs || (last != null && uptimeMs - last < 40L)) return false
+        val crossed = milestones.any { (from < it && it <= timeMs) || (from > it && it >= timeMs) }
+        if (crossed) lastTickUptime = uptimeMs
+        return crossed
+    }
 }
 
 /** A tap near a clustered marker can reveal a time that didn't fit on the axis. */
