@@ -258,8 +258,15 @@ internal fun <T : Any> RoutedShell(
 
 @Composable
 private fun StatusBarFade() {
-    val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    if (barHeight <= 0.dp) return
+    val density = LocalDensity.current
+    val barHeightPx = WindowInsets.statusBars.getTop(density)
+    if (barHeightPx == 0) return
+
+    // Stay within the page gutter. Some renderers leave a seam on odd-height gradients.
+    val fadeHeight = with(density) {
+        val pixels = barHeightPx + 12.dp.roundToPx()
+        (pixels - pixels % 2).toDp()
+    }
 
     val surface = MaterialTheme.colorScheme.surface
     val fade = remember(surface) {
@@ -271,8 +278,7 @@ private fun StatusBarFade() {
             1f to surface.copy(alpha = 0f),
         )
     }
-    // End within the smallest page gutter so resting headers keep their full contrast.
-    Spacer(Modifier.fillMaxWidth().height(barHeight + 12.dp).background(fade))
+    Spacer(Modifier.fillMaxWidth().height(fadeHeight).background(fade))
 }
 
 @Composable
