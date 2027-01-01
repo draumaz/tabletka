@@ -112,7 +112,7 @@ fun JournalScreen(
         LazyColumn(
             state = list,
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = NavClearance),
+            contentPadding = pageContentPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "title") {

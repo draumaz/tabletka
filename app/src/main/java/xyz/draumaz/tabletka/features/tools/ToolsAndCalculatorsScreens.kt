@@ -131,7 +131,7 @@ private fun LazyToolFrame(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = NavClearance),
+            contentPadding = pageContentPadding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

@@ -88,7 +88,7 @@ fun PageScope.SessionPage(
 
 ## Long collections
 
-A long list needs lazy measurement. Use a full-screen composable directly in a shell branch, outside `Panels`. The shell applies top and side insets. Keep bottom insets in the list’s end padding via `NavClearance` so content can scroll behind the gesture handle. This simple example is a single centered column. For a list/detail product expose the same split policy from `PageScope` and place a list and detail in separate bounded panes so neither spans a hinge.
+A long list needs lazy measurement. Use a full-screen composable directly in a shell branch, outside `Panels`. The shell applies side insets. Use `pageContentPadding()` for the gutters, safe top and `NavClearance` so content can scroll behind the status bar and gesture handle. For a list/detail product expose the same split policy from `PageScope` and place a list and detail in separate bounded panes so neither spans a hinge.
 
 ```kotlin
 @Composable
@@ -96,8 +96,7 @@ fun Entries(entries: List<Entry>, open: (Entry) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp,
-                top = 16.dp, bottom = NavClearance),
+            contentPadding = pageContentPadding(),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             item { PageTitle(stringResource(R.string.history)) }
@@ -143,7 +142,7 @@ Use a snackbar for a reversible operation. The host is already above the pill. P
 3. Fling the journal with the emblem visible. Its rotation should pause and resume from the same angle. Open Quick Log or filters to check that it pauses behind the sheet. Disable ambient motion and then try a system animator duration scale of zero.
 4. Compare cold and repeat opens of a substance, the pharmacology table and receptor search. Use a system trace to check the main thread for database reads and long frames. JVM tests cover direction and width limits. Frame timing needs a running app.
 5. Under **Tools → Substance library**, choose a class, scroll and open a substance. Swipe inward from either edge, hold halfway, reverse and release. The substance should stay open. Complete a swipe to reveal the same class at the same position. Back should then reveal the library, Tools and finally Tabletka. On the first tab Android owns Back.
-6. Scroll a long list and a sheet behind the system gesture handle. Check that no solid strip cuts off the scrolling content and that the final item can settle above the controls. Repeat with the keyboard open.
+6. Check that a page starts below the status icons, then scroll the title behind them on Tabletka and Settings. Scroll a long list and a sheet behind the system gesture handle. Check that no solid strip cuts off the scrolling content and that the final item can settle above the controls. Repeat with the keyboard open.
 7. Tap a button, a chip, a switch and a row. Each completed action should give a single short key tap. A cancelled press or a disabled control should stay quiet. Repeat with app haptics off.
 8. In Quick Log, type and delete characters rapidly. The field should stay in place as matches change. Select a result or combination. The keyboard should close and the editor should appear. Clear the amount and type `0.050`. The draft should retain those digits. Dismiss the sheet without saving.
 9. Try **When → Exact date and time** with the clock and keyboard. Change the date, then cancel the outer dialog. The previous choice should remain selected. In a test profile, save a batch with an exact time and check that every entry has the same timestamp. Edit the time on one entry and check its amount and duration.

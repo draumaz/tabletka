@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -176,14 +177,13 @@ internal fun <T : Any> RoutedShell(
     val surface = MaterialTheme.colorScheme.surface
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Surface(Modifier.fillMaxSize(), color = surface) {
-        // Scroll behind the system gesture handle. Only fixed controls and the end
-        // of the scroll range need bottom clearance.
+        // Keep vertical insets inside each scroll range so both system bars are transparent.
         BoxWithConstraints(
-            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .imePadding(),
         ) {
             val fold = currentFold(maxWidth.value, rtl)
-            val split = splitFor(maxWidth.value, maxHeight.value, fold)
+            val split = splitFor(maxWidth.value, (maxHeight - topClearance).value, fold)
             val pages = remember(split) { PageScope(split) }
             // Capture both parts of the route so an outgoing tab never renders the new detail.
             transition.AnimatedContent(
@@ -274,6 +274,14 @@ private fun currentFold(width: Float, rtl: Boolean): Fold? {
     }
 }
 
+private val topClearance
+    @Composable get() = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+
+@Composable
+internal fun pageContentPadding(top: Dp = 16.dp) = PaddingValues(
+    start = 18.dp, end = 18.dp, top = topClearance + top, bottom = NavClearance,
+)
+
 val NavClearance
     @Composable get() = NavHeight + NavLift + 24.dp + bottomClearance
 
@@ -293,14 +301,15 @@ class PageScope internal constructor(private val split: Split?) {
                 second()
             }
             split.stacked -> Column(Modifier.fillMaxSize()) {
-                Pane(start, false, Modifier.height(split.first.dp).fillMaxWidth(), first)
+                // The hinge is measured from the safe top. Only this pane reaches the status bar.
+                Pane(start, false, Modifier.height(split.first.dp + topClearance).fillMaxWidth(), body = first)
                 Spacer(Modifier.height(split.gap.dp))
-                Pane(end, true, Modifier.weight(1f).fillMaxWidth(), second)
+                Pane(end, true, Modifier.weight(1f).fillMaxWidth(), topInset = 0.dp, body = second)
             }
             else -> Row(Modifier.fillMaxSize()) {
-                Pane(start, true, Modifier.width(split.first.dp).fillMaxHeight(), first)
+                Pane(start, true, Modifier.width(split.first.dp).fillMaxHeight(), body = first)
                 Spacer(Modifier.width(split.gap.dp))
-                Pane(end, false, Modifier.weight(1f).fillMaxHeight(), second)
+                Pane(end, false, Modifier.weight(1f).fillMaxHeight(), body = second)
             }
         }
     }
@@ -308,13 +317,14 @@ class PageScope internal constructor(private val split: Split?) {
     @Composable
     private fun Pane(
         scroll: ScrollState, underNav: Boolean, modifier: Modifier,
+        topInset: Dp = topClearance,
         body: @Composable ColumnScope.() -> Unit,
     ) {
         CompositionLocalProvider(LocalScrolling provides scroll.isScrollInProgress) {
             Box(modifier.verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 18.dp)
-                        .padding(top = 16.dp, bottom = if (underNav) NavClearance else 24.dp + bottomClearance),
+                        .padding(top = topInset + 16.dp, bottom = if (underNav) NavClearance else 24.dp + bottomClearance),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     content = body,
                 )

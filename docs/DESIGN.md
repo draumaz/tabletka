@@ -95,7 +95,7 @@ When changing accents, update their foregrounds, pressed and selected states, la
 - One row, one action, one announcement. A switch row owns `toggleable` and `Role.Switch`. The child switch has a null callback. Give an icon-only action a name and decorative icons a null description. Provide a visible equivalent for gestures.
 - Keep a minimum 48 dp target. Test 200% text, a small window, both themes, keyboard and TalkBack traversal. Check the label, value, enabled state and selected state, especially after rotation.
 - At 840 × 480 dp of usable space, the two panels sit side by side. A reported fold can split earlier. Reserve at least 32 dp or the hinge width. Horizontal folds stack. If space is insufficient, fall back to one scroll. The bar sits in the start pane on wide layouts and the lower pane when stacked. A product with an asymmetric hinge should test both orientations.
-- Keep state above `Panels`. A size change can move a section between parents. For a long collection supply a lazy layout and reserve `NavClearance` in its content padding. Never place an unbounded vertical lazy list inside a vertically scrolling panel.
+- Keep state above `Panels`. A size change can move a section between parents. For a long collection use a lazy layout with `pageContentPadding()` so the vertical system insets scroll with the content. Never place an unbounded vertical lazy list inside a vertically scrolling panel.
 
 ## Review a screenshot in this order
 
