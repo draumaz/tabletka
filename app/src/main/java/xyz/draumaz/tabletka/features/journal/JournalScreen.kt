@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -66,6 +69,17 @@ fun JournalScreen(
         val id = BodyLevelsEngine.activeSessionId(state.activeNow, state.sessions)
         state.sessions.firstOrNull { it.id == id }
     }
+    // Some rows can still be active from an earlier session. Use each row's own
+    // latest intake, including its route and duration, for the estimated phase.
+    val activeDoses = state.activeNow.map { it.lastDose }
+    val phasesByDose = remember(activeDoses, state.effectProfiles, state.summaries) {
+        activeDoses.associate { dose ->
+            dose.id to DoseProjection(
+                dose, state.effectProfiles[dose.id], halfLifeFor(dose.substance), categoryFor(dose.substance),
+            ).phases
+        }
+    }
+    val latestDose = BodyLevelsEngine.latestActiveDose(state.activeNow)
 
     val filteredDoses = remember(state.doses, filterSubstance, filterCategory, filterTag) {
         if (!hasFilters) state.doses else state.doses.filter { d ->
@@ -85,11 +99,11 @@ fun JournalScreen(
         }
     }
 
-    val nowMs = remember(state.doses.size) { System.currentTimeMillis() }
+    val nowMs = sessionClock(Long.MAX_VALUE, remember(phasesByDose) { phasesByDose.values.flatten() })
     val todayStart = remember(nowMs, state.profile.dayStartsAtHour) {
         AdherenceEngine.journalDayStartMs(nowMs, state.profile.dayStartsAtHour)
     }
-    val todayAdherence = remember(state.dailyItems, state.doses, todayStart) {
+    val todayAdherence = remember(state.dailyItems, state.doses, todayStart, nowMs) {
         AdherenceEngine.summarizeDay(state.dailyItems, state.doses, todayStart, nowMs, state.profile.dayStartsAtHour)
     }
 
@@ -199,6 +213,8 @@ fun JournalScreen(
                 } else {
                     ActiveNowHeroCard(
                         active = state.activeNow,
+                        phasesByDose = phasesByDose,
+                        nowMs = nowMs,
                         session = activeSession,
                         effectProfiles = state.effectProfiles,
                         mode = state.profile.timelineCurveMode,
@@ -279,7 +295,8 @@ fun JournalScreen(
                     itemsIndexed(filteredSessions, key = { _, s -> s.id }) { idx, session ->
                         SessionRowCard(
                             session = session,
-                            active = session.id == activeSession?.id,
+                            activeDose = if (session.id == activeSession?.id) latestDose else null,
+                            nowMs = nowMs,
                             effectProfiles = state.effectProfiles,
                             shape = groupShape(idx, filteredSessions.size),
                             categoryFor = categoryFor,
@@ -402,6 +419,8 @@ private fun EmptyJournal(mode: JournalViewMode, filtered: Boolean, modifier: Mod
 @Composable
 private fun ActiveNowHeroCard(
     active: List<ActiveSubstanceState>,
+    phasesByDose: Map<String, List<PhaseWindow>>,
+    nowMs: Long,
     session: Session?,
     effectProfiles: Map<String, DurationProfile>,
     mode: TimelineCurveMode,
@@ -436,10 +455,19 @@ private fun ActiveNowHeroCard(
             }
             if (session != null) {
                 val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
-                ActiveSessionChart(session, projection, mode)
+                ActiveSessionChart(session, projection, mode, nowMs)
             }
-            active.take(4).forEach { st ->
+            // Keep the amount bars on one scale even with different phase names.
+            val phases = active.map { phasesByDose[it.lastDose.id].orEmpty().phaseAt(nowMs)?.phase }
+            val amountOnly = stringResource(R.string.amount_only)
+            val phaseStyle = MaterialTheme.typography.labelMediumEmphasized
+            val measurer = rememberTextMeasurer()
+            val labelWidth = with(LocalDensity.current) {
+                phases.maxOf { measurer.measure(it?.label ?: amountOnly, phaseStyle).size.width }.toDp()
+            }
+            active.forEachIndexed { index, st ->
                 val dot = colors.activeChartColor(Color(SubstanceColorEngine.argbFor(st.substance, categoryFor(st.substance))))
+                val phase = phases[index]
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FlowRow(
                         Modifier.fillMaxWidth(),
@@ -456,12 +484,31 @@ private fun ActiveNowHeroCard(
                             style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = { st.fractionRemaining.toFloat().coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                        color = colors.onPrimaryContainer,
-                        trackColor = colors.onPrimaryContainer.copy(alpha = 0.18f),
-                    )
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            Modifier.background(colors.onPrimaryContainer.copy(alpha = 0.10f), CircleShape)
+                                .padding(horizontal = 9.dp, vertical = 4.dp).width(labelWidth + 21.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(phase?.icon ?: Icons.Rounded.Schedule, null, Modifier.size(16.dp))
+                            Text(phase?.label ?: amountOnly, style = phaseStyle)
+                        }
+                        // Wrap below the label only if less than 72 dp is available for the bar.
+                        Box(Modifier.weight(1f).widthIn(min = 72.dp).height(8.dp)) {
+                            LinearProgressIndicator(
+                                progress = { st.fractionRemaining.toFloat().coerceIn(0f, 1f) },
+                                modifier = Modifier.matchParentSize().clip(CircleShape),
+                                color = colors.onPrimaryContainer,
+                                trackColor = colors.onPrimaryContainer.copy(alpha = 0.18f),
+                            )
+                        }
+                    }
                 }
             }
             SpringButton(
@@ -478,9 +525,39 @@ private fun ActiveNowHeroCard(
 }
 
 @Composable
+private fun ActiveSessionHeader(session: Session, dose: DoseEntry, category: SubstanceCategory) {
+    val colors = MaterialTheme.colorScheme
+    val label = MaterialTheme.typography.labelSmallEmphasized
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.padding(end = 8.dp).background(colors.primary, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = colors.onPrimary)
+            Text(stringResource(R.string.active_now), style = label, color = colors.onPrimary)
+        }
+        if (session.doses.size > 1) {
+            val color = Color(SubstanceColorEngine.argbFor(dose.substance, category))
+            val time = sessionTimeLabel(dose.timestampMs, session.startDateMs, ZoneId.systemDefault())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(8.dp).background(color, CircleShape))
+                Text("${dose.substance} · $time", style = label.copy(fontFeatureSettings = "tnum"))
+            }
+        }
+    }
+}
+
+@Composable
 private fun LazyItemScope.SessionRowCard(
     session: Session,
-    active: Boolean,
+    activeDose: DoseEntry?,
+    nowMs: Long,
     effectProfiles: Map<String, DurationProfile>,
     shape: RoundedCornerShape,
     categoryFor: (String) -> SubstanceCategory,
@@ -489,10 +566,7 @@ private fun LazyItemScope.SessionRowCard(
 ) {
     val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
     val uniqueSubs = remember(session.doses) { session.doses.map { it.substance }.distinct() }
-    val chart = if (session.isMaintenance) null else {
-        val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
-        rememberSessionChart(projection, compact = true)
-    }
+    val active = activeDose != null
 
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -502,16 +576,8 @@ private fun LazyItemScope.SessionRowCard(
         border = if (active) BorderStroke(1.5.dp, colors.primary) else null,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (active) {
-                Row(
-                    Modifier.background(colors.primary, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = colors.onPrimary)
-                    Text(stringResource(R.string.active_now), style = MaterialTheme.typography.labelSmallEmphasized,
-                        color = colors.onPrimary)
-                }
+            if (activeDose != null) {
+                ActiveSessionHeader(session, activeDose, categoryFor(activeDose.substance))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (session.isMaintenance) {
@@ -539,14 +605,9 @@ private fun LazyItemScope.SessionRowCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (chart != null && chart.curves.isNotEmpty()) {
-                MultiCurveChart(
-                    series = chart.series,
-                    startMs = session.startDateMs,
-                    endMs = chart.endMs,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    showFill = true,
-                )
+            if (active || !session.isMaintenance) {
+                val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
+                SessionRowChart(projection, activeDose?.id, nowMs)
             }
         }
     }

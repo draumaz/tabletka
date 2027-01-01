@@ -43,14 +43,14 @@ private class SessionPlot(
 )
 
 @Composable
-private fun sessionClock(endMs: Long): Long {
-    val clock = remember(endMs) {
+internal fun sessionClock(endMs: Long, phases: List<PhaseWindow>): Long {
+    val clock = remember(endMs, phases) {
         flow {
             while (true) {
                 val time = System.currentTimeMillis()
                 emit(time)
-                if (time > endMs) break
-                delay(60_000L - time % 60_000L)
+                if (time >= endMs) break
+                delay(nextClockDelayMs(time, phases))
             }
         }
     }
@@ -86,8 +86,9 @@ private fun rememberSessionPlot(
 
 /** The whole preview belongs to the card's open-session action. Scrubbing lives in detail. */
 @Composable
-internal fun ActiveSessionChart(session: Session, projection: SessionProjection, preferred: TimelineCurveMode) {
-    val nowMs = sessionClock(projection.amountEndMs)
+internal fun ActiveSessionChart(
+    session: Session, projection: SessionProjection, preferred: TimelineCurveMode, nowMs: Long,
+) {
     val mode = projection.initialMode(preferred, nowMs)
     val chart = rememberSessionChart(projection, mode, onHero = true)
     if (chart.curves.isEmpty()) return
@@ -129,6 +130,42 @@ internal fun ActiveSessionChart(session: Session, projection: SessionProjection,
     }
 }
 
+internal fun SessionChart.phaseTracks(): List<PhaseTrack> = curves.flatMap { curve ->
+    curve.doses.filter { it.phases.isNotEmpty() }.map { PhaseTrack(it, curve.line) }
+}.sortedByDescending { it.entry.timestampMs }
+
+/** Keep historical rows compact. Only the running row needs a live guide and phase markers. */
+@Composable
+internal fun SessionRowChart(projection: SessionProjection, activeDoseId: String?, nowMs: Long) {
+    val running = activeDoseId != null
+    val chart = rememberSessionChart(
+        projection, compact = !running, extended = running && nowMs > projection.effectEndMs,
+    )
+    if (chart.curves.isEmpty()) return
+    val start = projection.startMs
+    val end = if (running) maxOf(chart.endMs, nowMs) else chart.endMs
+    val tracks = remember(chart, running) { if (running) chart.phaseTracks() else emptyList() }
+    val track = tracks.firstOrNull { it.entry.id == activeDoseId }
+    val doseMarkers = remember(tracks) { tracks.map { it.entry.timestampMs to it.line.color } }
+    val current = track?.at(nowMs)
+    Box(Modifier.fillMaxWidth().height(if (running) 90.dp else 54.dp)) {
+        MultiCurveChart(
+            series = chart.series,
+            startMs = start,
+            endMs = end,
+            nowMs = if (running) nowMs else null,
+            doseMarkers = doseMarkers,
+            modifier = Modifier.matchParentSize(),
+        )
+        if (track != null) {
+            PhaseMarkers(track, start, end, current, Modifier.matchParentSize().semantics {
+                contentDescription = "${track.line.label} estimated phases"
+                if (current != null) stateDescription = current.phase.label
+            }, markerSize = 16.dp)
+        }
+    }
+}
+
 @Composable
 internal fun SessionTimelineChart(
     session: Session,
@@ -139,13 +176,10 @@ internal fun SessionTimelineChart(
 ) {
     val (endMs, curves) = chart
     val startMs = session.startDateMs
-    val nowMs = sessionClock(endMs)
-    val tracks = remember(curves) {
-        curves.flatMap { curve -> curve.doses.filter { it.phases.isNotEmpty() }.map { PhaseTrack(it, curve.line) } }
-            .sortedByDescending { it.entry.timestampMs }
-    }
+    val tracks = remember(curves) { chart.phaseTracks() }
     var chosenId by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
     val track = tracks.firstOrNull { it.entry.id == chosenId } ?: tracks.firstOrNull()
+    val nowMs = sessionClock(endMs, track?.phases.orEmpty())
     val plot = rememberSessionPlot(session, chart, nowMs, track?.phases.orEmpty())
     val ticks = plot.ticks
     val timeMs = cursor.timeMs

@@ -7,6 +7,7 @@
     <string name="search">Search</string>
     <string name="log_dose">Log dose</string>
     <string name="active_now">Active now</string>
+    <string name="amount_only">Amount only</string>
     <string name="estimated_phases">Estimated phase starts</string>
     <string name="palette">Palette</string>
     <string name="lilac">Lilac</string>

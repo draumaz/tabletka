@@ -71,17 +71,51 @@ internal fun sessionTicks(
         }
     }
     // A short phase can begin seconds after a dose. Keep both instants for gestures
-    // and accessibility. Only identical instants share a milestone.
+    // and accessibility, even when a dose or note takes priority at the phase start.
+    val phaseStarts = phases.mapTo(mutableSetOf()) { it.startMs }
     val minutes = mutableSetOf<Long>()
     return ticks.sortedWith(compareBy<SessionTick> { it.kind.priority }.thenByDescending { it.timeMs })
         .distinctBy { it.timeMs }
-        .filter { minutes.add(Math.floorDiv(it.timeMs, 60_000L)) || it.kind == TickKind.PHASE }
+        .filter { minutes.add(Math.floorDiv(it.timeMs, 60_000L)) || it.timeMs in phaseStarts }
 }
 
 /** Inverse of chartX. Keep following a drag even when it leaves the plot. */
 internal fun sessionTimeAt(x: Float, width: Float, startMs: Long, endMs: Long): Long {
     if (width <= 0f || !x.isFinite() || endMs <= startMs) return startMs
     return startMs + ((x.toDouble() / width).coerceIn(0.0, 1.0) * (endMs - startMs)).roundToLong()
+}
+
+/** Wake at a phase boundary even when a short phase fits entirely inside one clock minute. */
+internal fun nextClockDelayMs(nowMs: Long, phases: List<PhaseWindow>): Long {
+    var delay = 60_000L - nowMs % 60_000L
+    for (phase in phases) {
+        if (phase.startMs > nowMs) delay = minOf(delay, phase.startMs - nowMs)
+        if (phase.endMs > nowMs) delay = minOf(delay, phase.endMs - nowMs)
+    }
+    return delay
+}
+
+/** Snap only to the selected intake's phase starts, even when a dose or note shares the tick. */
+internal class PhaseSnapper(
+    phases: List<PhaseWindow>,
+    private val startMs: Long,
+    private val endMs: Long,
+    private val width: Float,
+    private val radius: Float,
+) {
+    private val anchors = phases.filter { it.startMs in startMs..endMs }
+        .map { it.startMs to chartX(it.startMs, startMs, endMs, width) }
+    private var heldMs: Long? = null
+
+    fun timeAt(x: Float): Long {
+        // A little extra travel to release prevents jitter. A closer marker always wins.
+        val nearest = if (x > 0f && x < width) anchors.minByOrNull { abs(it.second - x) } else null
+        heldMs = nearest?.takeIf { (time, position) ->
+            val reach = if (time == heldMs) radius * 1.5f else radius
+            abs(position - x) <= reach
+        }?.first
+        return heldMs ?: sessionTimeAt(x, width, startMs, endMs)
+    }
 }
 
 /** Use the actual line segments, including irregular samples on either side of a dose. */

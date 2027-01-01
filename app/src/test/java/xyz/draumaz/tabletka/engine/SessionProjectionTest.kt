@@ -64,6 +64,35 @@ class SessionProjectionTest {
         assertEquals(doses.maxOf { it.effectEndMs }, p.effectEndMs)
     }
 
+    @Test fun activeRowsUseTheirLatestEligibleIntakeEvenAcrossSessionsAndStopAtTheFinalBoundary() {
+        val recent = first.copy(id = "repeat", timestampMs = start + hour, sessionId = "now",
+            route = RouteOfAdministration.INHALATION)
+        val earlier = first.copy(id = "other", substance = "Other", sessionId = "earlier")
+        val entries = listOf(
+            recent.copy(id = "local", timestampMs = start + 70 * minute, route = RouteOfAdministration.TOPICAL),
+            recent.copy(id = "unknown", timestampMs = start + 74 * minute, isUnknownDose = true),
+            recent.copy(id = "future", timestampMs = start + 100 * minute),
+            recent, first, earlier,
+        )
+        val active = BodyLevelsEngine.activeNow(entries, start + 75 * minute, 70.0,
+            { SubstanceCategory.STIMULANT }, { 300.0 })
+        assertEquals(setOf(recent, earlier), active.map { it.lastDose }.toSet())
+        assertEquals(recent, BodyLevelsEngine.latestActiveDose(active))
+        val profiles = mapOf(recent.id to profile.copy(onset = DurationRange(0.25, 0.25)))
+        val lines = profiled(entries, profiles).series.flatMap { it.doses }
+        for (row in active) {
+            val dose = row.lastDose
+            val windows = DoseProjection(dose, profiles[dose.id], 300.0, SubstanceCategory.STIMULANT).phases
+            assertEquals(lines.single { it.entry.id == dose.id }.phases, windows)
+            assertNull(windows.phaseAt(dose.timestampMs - 1))
+            for (window in windows) {
+                assertEquals(window, windows.phaseAt(window.startMs))
+                assertEquals(window, windows.phaseAt(window.endMs - 1))
+            }
+            assertNull(windows.phaseAt(windows.last().endMs))
+        }
+    }
+
     @Test fun noAftereffectsAreInventedForAnIncompleteOrAbsentProfile() {
         val onlyTotal = DurationProfile(total = DurationRange(70.0, 90.0))
         for (profiles in listOf(emptyMap(), mapOf(first.id to onlyTotal), mapOf(first.id to DurationProfile()))) {

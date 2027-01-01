@@ -96,6 +96,80 @@ class SessionTimeAxisTest {
         assertEquals(start, sessionTimeAt(40f, 200f, start, start))
     }
 
+    @Test fun phaseSnapsUseExactStartsAndTickOnceOnApproachFromEitherDirection() {
+        // At this width, 1 pixel corresponds to 1 minute. The peak coincides with a note.
+        val peak = start + 2 * hour
+        val phases = listOf(
+            PhaseWindow(DosePhase.ONSET, start, start + 20 * minute),
+            PhaseWindow(DosePhase.COME_UP, start + 20 * minute, peak),
+            PhaseWindow(DosePhase.PEAK, peak, end),
+        )
+        val ticks = sessionTicks(session, end, start + 6 * hour, ZoneOffset.UTC, phases)
+        assertEquals(TickKind.NOTE, ticks.single { it.timeMs == peak }.kind)
+        val snap = PhaseSnapper(phases, start, end, 480f, 8f)
+        val haptics = MilestoneTracker(ticks, start + hour)
+        assertEquals(peak, snap.timeAt(114f))
+        assertTrue(haptics.moveTo(snap.timeAt(114f), 100))
+        assertEquals(peak, snap.timeAt(110f)) // Small reversal stays on the mark.
+        assertFalse(haptics.moveTo(snap.timeAt(130f), 200))
+        assertEquals(start + 133 * minute, snap.timeAt(133f))
+        assertFalse(haptics.moveTo(snap.timeAt(133f), 300))
+        assertEquals(start + 130 * minute, snap.timeAt(130f))
+        assertTrue(haptics.moveTo(snap.timeAt(127f), 400))
+        assertEquals(peak, snap.timeAt(127f))
+        assertEquals(start + 20 * minute, snap.timeAt(25f))
+        assertEquals(start, snap.timeAt(6f))
+        assertEquals(start, snap.timeAt(-2f))
+        assertEquals(end, snap.timeAt(510f))
+    }
+
+    @Test fun nearestPhaseWinsInClustersWhileOtherDosesAndAmountModeStayFree() {
+        val phases = listOf(
+            PhaseWindow(DosePhase.ONSET, start + 5 * minute, start + 7 * minute),
+            PhaseWindow(DosePhase.COME_UP, start + 7 * minute, start + 8 * minute),
+            PhaseWindow(DosePhase.PEAK, start + 8 * minute, end - minute),
+            PhaseWindow(DosePhase.OFFSET, end - minute, end),
+        )
+        val snap = PhaseSnapper(phases, start, end, 480f, 8f)
+        assertEquals(start, snap.timeAt(0f))
+        assertEquals(phases[0].startMs, snap.timeAt(5.5f))
+        assertEquals(phases[1].startMs, snap.timeAt(7.1f))
+        assertEquals(phases[2].startMs, snap.timeAt(7.9f))
+        assertEquals(phases[1].startMs, snap.timeAt(6.5f))
+        assertEquals(start + 178 * minute, snap.timeAt(178f)) // Close to another intake.
+        assertEquals(end - minute, snap.timeAt(477f))
+        assertEquals(end, snap.timeAt(480f))
+        val free = PhaseSnapper(emptyList(), start, end, 480f, 8f)
+        assertEquals(start + 6 * minute, free.timeAt(6f))
+        assertEquals(end - 3 * minute, free.timeAt(477f))
+    }
+
+    @Test fun onsetOfAnotherDoseWithinTheFirstMinuteStillHasItsOwnHapticTick() {
+        val second = session.doses.last().copy(timestampMs = start + 30_000)
+        val phases = listOf(PhaseWindow(DosePhase.ONSET, second.timestampMs, start + minute))
+        val ticks = sessionTicks(session.copy(doses = listOf(session.doses.first(), second)),
+            end, end + hour, ZoneOffset.UTC, phases)
+        assertEquals(TickKind.DOSE, ticks.single { it.timeMs == second.timestampMs }.kind)
+        val snap = PhaseSnapper(phases, start, end, 480f, 8f)
+        val tracker = MilestoneTracker(ticks, start + minute)
+        assertTrue(tracker.moveTo(snap.timeAt(5f), 200))
+        assertFalse(tracker.moveTo(snap.timeAt(3f), 300))
+    }
+
+    @Test fun clockWakesAtNextMinuteOrNearestPhaseBoundaryAcrossSubstances() {
+        val phases = listOf(
+            PhaseWindow(DosePhase.PEAK, start, start + hour),
+            PhaseWindow(DosePhase.ONSET, start + 12_345, start + 18_900),
+            PhaseWindow(DosePhase.COME_UP, start + 18_900, start + 19_100),
+        )
+        assertEquals(12_345L, nextClockDelayMs(start, phases))
+        assertEquals(6_555L, nextClockDelayMs(start + 12_345, phases))
+        assertEquals(200L, nextClockDelayMs(start + 18_900, phases))
+        assertEquals(40_900L, nextClockDelayMs(start + 19_100, phases))
+        assertEquals(minute, nextClockDelayMs(start + hour, phases))
+        assertEquals(1L, nextClockDelayMs(start - 1, emptyList()))
+    }
+
     @Test fun scrubInterpolatesAcrossIrregularSamplesWithoutExtrapolation() {
         val points = listOf(start to 0.0, start + 5 * minute to 1.0, end to 0.25)
         assertEquals(0.0, levelAt(points, start)!!, 0.0)
@@ -174,15 +248,38 @@ class SessionTimeAxisTest {
     }
 
     @Test fun crowdedPhaseSymbolsKeepTheirHorizontalPositionAndMakeRoomVertically() {
-        for (y in listOf(6f, 77f, 164f)) {
-            val points = List(5) { i -> Offset(1.5f * i, y) }
-            val markers = markerCenters(points, 18f, 170f)
-            assertEquals(points.map { it.x }, markers.map { it.x })
-            assertTrue(markers.all { it.y in 0f..170f })
-            assertTrue(markers.map { it.y }.sorted().zipWithNext().all { (a, b) -> b - a >= 18f })
+        for ((height, diameter) in listOf(170f to 18f, 90f to 16f)) {
+            for (y in listOf(6f, height / 2, height - 6f)) {
+                val points = List(5) { i -> Offset(1.5f * i, y) }
+                val markers = markerCenters(points, diameter, height)
+                assertEquals(points.map { it.x }, markers.map { it.x })
+                assertTrue(markers.all { it.y in 0f..height })
+                assertTrue(markers.map { it.y }.sorted().zipWithNext().all { (a, b) -> b - a >= diameter })
+            }
         }
         val spaced = listOf(Offset(0f, 3f), Offset(130f, 4f), Offset(150f, 155f))
         assertEquals(spaced, markerCenters(spaced, 18f, 170f))
+    }
+
+    @Test fun previewAndDetailCanFindTheLatestDoseBeyondTheThirdCurveAndAmongRepeats() {
+        val entries = List(4) { index ->
+            DoseEntry(substance = "Line $index", amount = 1.0, timestampMs = start + index * minute)
+        }
+        val repeat = entries.last().copy(id = "latest", timestampMs = start + hour)
+        val projection = SessionProjection(
+            session.copy(doses = entries + repeat), { SubstanceCategory.STIMULANT }, { 120.0 },
+        )
+        val curves = projection.series.map {
+            SessionCurve(ChartSeries(it.name, Color.Red, listOf(start to 0.0, end to 0.0)), doses = it.doses)
+        }
+        val tracks = SessionChart(end, curves, false).phaseTracks()
+        assertEquals(5, tracks.size)
+        assertEquals(repeat, tracks.first().entry)
+        assertSame(curves.last().line, tracks.first().line)
+        val earlier = tracks.single { it.entry.id == entries.last().id }
+        assertSame(earlier.line, tracks.first().line)
+        assertNotEquals(earlier.phases.first().startMs, tracks.first().phases.first().startMs)
+        assertTrue(SessionChart(end, curves.map { it.copy(doses = emptyList()) }, false).phaseTracks().isEmpty())
     }
 
     @Test fun nearbyIconsCanBeSelectedAtTheSameXAndHaveDistinctTimeLabels() {

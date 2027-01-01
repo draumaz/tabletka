@@ -36,6 +36,7 @@ internal fun Modifier.scrubTimeline(
             val markers = latestTicks
             val phases = latestTrack
             val downMs = sessionTimeAt(down.position.x, width, startMs, endMs)
+            val snapper = PhaseSnapper(phases?.phases.orEmpty(), startMs, endMs, width, 8.dp.toPx())
             val tracker = MilestoneTracker(markers, downMs)
             var dragging = false
             while (true) {
@@ -46,7 +47,7 @@ internal fun Modifier.scrubTimeline(
                     val delta = change.position - down.position
                     if (delta.getDistance() <= viewConfiguration.touchSlop) {
                         if (change.pressed) continue
-                        // Taps can target a crowded milestone. A drag always tracks the finger.
+                        // A tap can also target a stacked symbol or a non-phase milestone.
                         val hit = phases?.hit(change.position, startMs, endMs, width, this@pointerInput)
                             ?: nearestMilestone(markers, startMs, endMs, width, x, 24.dp.toPx())?.timeMs
                         val same = if (hit != null) hit == selection else {
@@ -62,7 +63,7 @@ internal fun Modifier.scrubTimeline(
                     dragging = true
                 }
                 change.consume()
-                val timeMs = sessionTimeAt(x, width, startMs, endMs)
+                val timeMs = snapper.timeAt(x)
                 if (tracker.moveTo(timeMs, change.uptimeMillis)) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 }

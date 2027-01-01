@@ -13,11 +13,14 @@ import kotlin.math.roundToLong
 
 internal data class PhaseWindow(val phase: DosePhase, val startMs: Long, val endMs: Long)
 
+internal fun List<PhaseWindow>.phaseAt(timeMs: Long): PhaseWindow? =
+    firstOrNull { timeMs >= it.startMs && timeMs < it.endMs }
+
 /** Each intake keeps its own timing, even when several contribute to one curve. */
 internal class DoseProjection(
     val entry: DoseEntry,
     profile: DurationProfile?,
-    fallback: DurationProfile,
+    halfLife: Double?,
     category: SubstanceCategory,
 ) {
     val input: DoseCurveInput
@@ -27,7 +30,10 @@ internal class DoseProjection(
     init {
         val duration = profile?.fillingMissingPhases(category)?.takeIf {
             it.estimatedTotalMinutes.isFinite() && (it.peak?.midpoint ?: 0.0) > 0.0
-        } ?: fallback
+        } ?: run {
+            val minutes = halfLife?.takeIf { it.isFinite() && it > 0.0 } ?: SessionClustering.FALLBACK_EFFECT_MINUTES
+            DurationProfile(total = DurationRange(minutes * 1.8, minutes * 2.4)).fillingMissingPhases(category)
+        }
         val shape = TimelineCurveEngine.shapeParams(duration, category)
         val start = entry.timestampMs
         val end = entry.effectiveEndMs
@@ -83,10 +89,7 @@ internal class SessionProjection(
     val series = session.doses.groupBy { it.substance }.map { (name, doses) ->
         val category = categoryFor(name)
         val halfLife = halfLifeFor(name)?.takeIf { it.isFinite() && it > 0.0 }
-        val minutes = halfLife ?: SessionClustering.FALLBACK_EFFECT_MINUTES
-        val fallback = DurationProfile(total = DurationRange(minutes * 1.8, minutes * 2.4))
-            .fillingMissingPhases(category)
-        val projected = doses.map { DoseProjection(it, effectProfiles[it.id], fallback, category) }
+        val projected = doses.map { DoseProjection(it, effectProfiles[it.id], halfLife, category) }
         val amountEnd = if (halfLife != null && category.modelsBodyLoad) {
             doses.filter { !it.isUnknownDose && !it.route.isLocalOnly && it.amount > 0 }
                 .maxOfOrNull { it.timestampMs + BodyLevelsEngine.activeDurationMs(halfLife) }

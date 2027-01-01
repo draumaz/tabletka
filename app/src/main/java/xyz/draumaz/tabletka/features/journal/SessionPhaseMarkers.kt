@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.R
@@ -43,6 +44,7 @@ import xyz.draumaz.tabletka.design.curveY
 import xyz.draumaz.tabletka.domain.DosePhase
 import xyz.draumaz.tabletka.engine.DoseProjection
 import xyz.draumaz.tabletka.engine.PhaseWindow
+import xyz.draumaz.tabletka.engine.phaseAt
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -53,7 +55,7 @@ private val MarkerSize = 18.dp
 internal class PhaseTrack(dose: DoseProjection, val line: ChartSeries) {
     val entry = dose.entry
     val phases = dose.phases
-    fun at(timeMs: Long) = phases.firstOrNull { timeMs >= it.startMs && timeMs < it.endMs }
+    fun at(timeMs: Long) = phases.phaseAt(timeMs)
 
     fun anchors(startMs: Long, endMs: Long, width: Float, height: Float, pad: Float) =
         phases.map { phase ->
@@ -82,7 +84,7 @@ internal fun markerCenters(anchors: List<Offset>, diameter: Float, height: Float
     }
 }
 
-private val DosePhase.icon: ImageVector
+internal val DosePhase.icon: ImageVector
     get() = when (this) {
         DosePhase.ONSET -> Icons.Rounded.Adjust
         DosePhase.COME_UP -> Icons.Rounded.NorthEast
@@ -100,13 +102,14 @@ internal fun PhaseMarkers(
     endMs: Long,
     active: PhaseWindow?,
     modifier: Modifier = Modifier,
+    markerSize: Dp = MarkerSize,
 ) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(modifier, contentAlignment = AbsoluteAlignment.TopLeft) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         val density = LocalDensity.current
-        val diameter = with(density) { MarkerSize.toPx() }
+        val diameter = with(density) { markerSize.toPx() }
         val pad = with(density) { CurvePadding.toPx() }
         val anchors = remember(track, startMs, endMs, width, height, pad) {
             track.anchors(startMs, endMs, width, height, pad)
@@ -126,10 +129,10 @@ internal fun PhaseMarkers(
                 phase.phase.icon, null,
                 Modifier.absoluteOffset {
                     IntOffset((point.x - diameter / 2).roundToInt(), (point.y - diameter / 2).roundToInt())
-                }.size(MarkerSize).background(colors.surfaceContainer, CircleShape).padding(1.dp)
-                    .background(if (current) colors.primary else colors.primaryContainer, CircleShape)
-                    .padding(1.dp),
-                tint = if (current) colors.onPrimary else colors.onPrimaryContainer,
+                }.size(markerSize).background(colors.surfaceContainer, CircleShape).padding(1.dp)
+                    .background(colors.primary, CircleShape).padding(1.dp)
+                    .background(if (current) colors.primary else colors.surfaceContainer, CircleShape),
+                tint = if (current) colors.onPrimary else colors.primary,
             )
         }
     }

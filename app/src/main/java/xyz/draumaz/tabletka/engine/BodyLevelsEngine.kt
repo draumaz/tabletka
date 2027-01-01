@@ -17,8 +17,7 @@ data class ActiveSubstanceState(
     val remainingAmount: Double,
     val occasionTotal: Double,
     val fractionRemaining: Double,
-    val lastDoseId: String,
-    val lastDoseMs: Long,
+    val lastDose: DoseEntry,
     val estimatedClearMs: Long,
     val estimatedBac: Double? = null,
 )
@@ -115,8 +114,7 @@ object BodyLevelsEngine {
                             remainingAmount = remMg / 1000.0,
                             occasionTotal = occasionMg / 1000.0,
                             fractionRemaining = (remMg / occasionMg).coerceIn(0.0, 1.0),
-                            lastDoseId = sorted.last().id,
-                            lastDoseMs = sorted.last().timestampMs,
+                            lastDose = sorted.last(),
                             estimatedClearMs = clearMs,
                             estimatedBac = bac,
                         )
@@ -157,8 +155,7 @@ object BodyLevelsEngine {
                             remainingAmount = rem,
                             occasionTotal = total,
                             fractionRemaining = (rem / total).coerceIn(0.0, 1.0),
-                            lastDoseId = sorted.last().id,
-                            lastDoseMs = sorted.last().timestampMs,
+                            lastDose = sorted.last(),
                             estimatedClearMs = clearMs,
                         )
                     )
@@ -168,10 +165,13 @@ object BodyLevelsEngine {
         return out.sortedByDescending { it.fractionRemaining }
     }
 
-    /** The card is ranked by fraction remaining, but navigation follows the latest active dose. */
+    /** Navigation and preview markers follow the latest active dose, regardless of card order. */
+    fun latestActiveDose(active: List<ActiveSubstanceState>): DoseEntry? =
+        active.maxByOrNull { it.lastDose.timestampMs }?.lastDose
+
     fun activeSessionId(active: List<ActiveSubstanceState>, sessions: List<Session>): String? {
-        val latest = active.maxByOrNull { it.lastDoseMs } ?: return null
-        return sessions.firstOrNull { session -> session.doses.any { it.id == latest.lastDoseId } }?.id
+        val latest = latestActiveDose(active) ?: return null
+        return sessions.firstOrNull { session -> session.doses.any { it.id == latest.id } }?.id
     }
 
     /** Samples historic body-load curves across [startMs..endMs] normalized to each substance's peak. */
