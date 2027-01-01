@@ -13,7 +13,7 @@ import java.util.UUID
  * Manages isolated local journal profiles, App Lock PIN verification,
  * and optional Decoy Journal PIN routing (PBKDF2-HMAC-SHA256 salted hashes).
  */
-class ProfileManager(private val context: Context) {
+class ProfileManager(private val context: Context, private val onPrivacyChanged: () -> Unit = {}) {
     private val prefs = context.getSharedPreferences("tabletka_profiles", Context.MODE_PRIVATE)
 
     fun loadProfiles(): List<ProfileMeta> {
@@ -57,6 +57,7 @@ class ProfileManager(private val context: Context) {
 
     fun setActiveProfileId(id: String) {
         prefs.edit { putString("active_profile", id) }
+        onPrivacyChanged()
     }
 
     fun createProfile(name: String, isDecoy: Boolean = false): ProfileMeta {
@@ -99,6 +100,7 @@ class ProfileManager(private val context: Context) {
                 putString("main_pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
             }
         }
+        onPrivacyChanged()
     }
 
     fun setDecoyPin(pin: String?) {

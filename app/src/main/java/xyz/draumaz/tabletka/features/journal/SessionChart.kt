@@ -58,29 +58,40 @@ internal fun rememberSessionChart(
 ): SessionChart {
     val colors = MaterialTheme.colorScheme
     return remember(projection, mode, extended, compact, onHero, colors) {
-        val endMs = if (mode == TimelineCurveMode.BODY_AMOUNT || extended) projection.amountEndMs else projection.effectEndMs
-        val inks = projection.series.associate { line ->
-            val ink = Color(SubstanceColorEngine.argbFor(line.name, line.category))
-            line.name to if (onHero) colors.activeChartColor(ink) else ink
-        }
-        val curves = if (mode == TimelineCurveMode.BODY_AMOUNT) {
-            val samples = projection.amountSeries()
-            val units = samples.groupBy({ it.substance }, { it.unit })
-            val variants = listOf(colors.primary, colors.secondary, colors.tertiary)
-            samples.map { sample ->
-                val name = sample.substance
-                val index = units.getValue(name).indexOf(sample.unit)
-                val ink = if (index == 0) inks.getValue(name) else variants[(index - 1) % variants.size]
-                SessionCurve(ChartSeries(name, ink, sample.normalizedPoints), sample)
-            }
-        } else {
-            val lines = if (compact) projection.series.take(3) else projection.series
-            lines.map { line ->
-                val samples = projection.effectPoints(line, steps = if (compact) 64 else 160, endMs = endMs)
-                val points = samples.map { it.timestampMs to it.value }
-                SessionCurve(ChartSeries(line.name, inks.getValue(line.name), points), doses = line.doses)
-            }
-        }
-        SessionChart(endMs, curves, showSeconds = !onHero && !compact && projection.showSeconds)
+        buildSessionChart(projection, colors, mode, extended, compact, onHero)
     }
+}
+
+internal fun buildSessionChart(
+    projection: SessionProjection,
+    colors: ColorScheme,
+    mode: TimelineCurveMode,
+    extended: Boolean = false,
+    compact: Boolean = false,
+    onHero: Boolean = false,
+): SessionChart {
+    val endMs = if (mode == TimelineCurveMode.BODY_AMOUNT || extended) projection.amountEndMs else projection.effectEndMs
+    val inks = projection.series.associate { line ->
+        val ink = Color(SubstanceColorEngine.argbFor(line.name, line.category))
+        line.name to if (onHero) colors.activeChartColor(ink) else ink
+    }
+    val curves = if (mode == TimelineCurveMode.BODY_AMOUNT) {
+        val samples = projection.amountSeries()
+        val units = samples.groupBy({ it.substance }, { it.unit })
+        val variants = listOf(colors.primary, colors.secondary, colors.tertiary)
+        samples.map { sample ->
+            val name = sample.substance
+            val index = units.getValue(name).indexOf(sample.unit)
+            val ink = if (index == 0) inks.getValue(name) else variants[(index - 1) % variants.size]
+            SessionCurve(ChartSeries(name, ink, sample.normalizedPoints), sample)
+        }
+    } else {
+        val lines = if (compact) projection.series.take(3) else projection.series
+        lines.map { line ->
+            val samples = projection.effectPoints(line, steps = if (compact) 64 else 160, endMs = endMs)
+            val points = samples.map { it.timestampMs to it.value }
+            SessionCurve(ChartSeries(line.name, inks.getValue(line.name), points), doses = line.doses)
+        }
+    }
+    return SessionChart(endMs, curves, showSeconds = !onHero && !compact && projection.showSeconds)
 }

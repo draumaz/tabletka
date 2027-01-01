@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -32,7 +31,6 @@ import xyz.draumaz.tabletka.domain.Session
 import xyz.draumaz.tabletka.domain.TimelineCurveMode
 import xyz.draumaz.tabletka.engine.PhaseWindow
 import xyz.draumaz.tabletka.engine.SessionProjection
-import xyz.draumaz.tabletka.engine.bodyLoadQuantity
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -70,15 +68,7 @@ private fun rememberSessionPlot(
     val notes = remember(session.notes) { session.notes.map { it.timestampMs } }
     val fallback = MaterialTheme.colorScheme.onSurfaceVariant
     val markers = remember(session.doses, curves, fallback) {
-        val byName = curves.groupBy { it.line.label }
-        session.doses.map { dose ->
-            val options = byName[dose.substance].orEmpty()
-            val curve = if (options.size <= 1) options.singleOrNull() else {
-                val unit = dose.bodyLoadQuantity().first
-                options.firstOrNull { it.body?.unit == unit }
-            }
-            dose.timestampMs to (curve?.line?.color ?: fallback)
-        }
+        session.doses.map { it.timestampMs to (chart.curveFor(it)?.line?.color ?: fallback) }
     }
 
     return remember(ticks, notes, markers) { SessionPlot(ticks, notes, markers) }
@@ -87,45 +77,34 @@ private fun rememberSessionPlot(
 /** The whole preview belongs to the card's open-session action. Scrubbing lives in detail. */
 @Composable
 internal fun ActiveSessionChart(
-    session: Session, projection: SessionProjection, preferred: TimelineCurveMode, nowMs: Long,
+    session: Session, projection: SessionProjection, preferred: TimelineCurveMode, nowMs: Long, activeDoseId: String,
 ) {
     val mode = projection.initialMode(preferred, nowMs)
     val chart = rememberSessionChart(projection, mode, onHero = true)
     if (chart.curves.isEmpty()) return
-    val plot = rememberSessionPlot(session, chart, nowMs)
     val start = session.startDateMs
-    val end = chart.endMs
+    val end = maxOf(chart.endMs, nowMs)
     val zone = ZoneId.systemDefault()
     val startLabel = sessionTimeLabel(start, start, zone)
     val endLabel = sessionTimeLabel(end, start, zone)
-    val ticks = remember(plot.ticks) {
-        plot.ticks.map { if (it.kind == TickKind.NOW) it.copy(text = "Now") else it }
+    val ticks = remember(session, end, nowMs, zone) {
+        sessionTicks(session, end, nowMs, zone).map { if (it.kind == TickKind.NOW) it.copy(text = "Now") else it }
             .sortedBy { it.kind != TickKind.START && it.kind != TickKind.END && it.kind != TickKind.NOW }
     }
     val ink = LocalContentColor.current
     val background = MaterialTheme.colorScheme.primaryContainer
+    val preview = remember(session, projection, chart, activeDoseId, ink, background) {
+        ActiveChart(session, projection, chart, activeDoseId, ink, background)
+    }
     Column(Modifier.fillMaxWidth().clearAndSetSemantics {
         contentDescription = "${mode.label} from $startLabel, projected end $endLabel"
+        preview.track?.let { track ->
+            stateDescription = "${track.line.label} estimated phases, " + track.phases.joinToString { window ->
+                "${window.phase.label} ${sessionTimeLabel(window.startMs, start, zone, projection.showSeconds)}"
+            }
+        }
     }) {
-        MultiCurveChart(
-            series = chart.series,
-            startMs = start,
-            endMs = end,
-            nowMs = nowMs,
-            guideColor = ink,
-            noteMarkersMs = plot.notes,
-            doseMarkers = plot.markers,
-            modifier = Modifier.fillMaxWidth().height(104.dp).drawWithContent {
-                drawContent()
-                if (nowMs in start..end) {
-                    val x = chartX(nowMs, start, end, size.width)
-                    for (line in chart.series) {
-                        val level = levelAt(line.points, nowMs) ?: continue
-                        readingDot(x, level, line.color, background)
-                    }
-                }
-            },
-        )
+        Canvas(Modifier.fillMaxWidth().height(104.dp)) { preview.draw(this, nowMs) }
         TimeLabels(ticks, start, end, focused = null, ink = ink)
     }
 }

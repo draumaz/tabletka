@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ import xyz.draumaz.tabletka.data.store.ProfileManager
 import xyz.draumaz.tabletka.data.store.TabletkaRepository
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
+import xyz.draumaz.tabletka.engine.BodyLevelsEngine
 import xyz.draumaz.tabletka.features.insights.*
 import xyz.draumaz.tabletka.features.journal.*
 import xyz.draumaz.tabletka.features.library.*
@@ -37,6 +39,8 @@ import xyz.draumaz.tabletka.features.quicklog.QuickLogSheet
 import xyz.draumaz.tabletka.features.tools.*
 import xyz.draumaz.tabletka.settings.DataStorageScreen
 import xyz.draumaz.tabletka.settings.SettingsPage
+import xyz.draumaz.tabletka.updates.UpdateModel
+import xyz.draumaz.tabletka.updates.UpdatesSheet
 
 private sealed class SubScreen {
     data class SessionView(val sessionId: String) : SubScreen()
@@ -59,11 +63,12 @@ private fun <T : Any> retainDuringExit(screen: SubScreen, profileId: String, liv
 }
 
 @Composable
-fun App(
+internal fun App(
     prefs: Preferences,
     messages: SnackbarHostState,
     update: (Preferences) -> Unit,
     repository: TabletkaRepository? = null,
+    updater: UpdateModel? = null,
     pendingDeepLink: String? = null,
     onConsumeDeepLink: () -> Unit = {},
 ) {
@@ -138,11 +143,20 @@ fun App(
     }
 
     // Consume deep links (tabletka:// or piru://) — QuickLog always stages for review!
-    LaunchedEffect(pendingDeepLink) {
+    LaunchedEffect(pendingDeepLink, isLocked, state.catalogReady) {
         val url = pendingDeepLink ?: return@LaunchedEffect
+        if (isLocked || !state.catalogReady) return@LaunchedEffect
         val target = DeepLinkCodec.parse(url)
+        if (target == DeepLinkTarget.ActiveNow) repository?.refreshActiveNow()
         onConsumeDeepLink()
         when (target) {
+            DeepLinkTarget.ActiveNow -> {
+                // Resolve at tap time. No entry or profile identifier leaves the journal.
+                selectedTab = "journal"
+                val current = repository?.state?.value ?: state
+                val id = BodyLevelsEngine.activeSessionId(current.activeNow, current.sessions)
+                detail = id?.let { DetailPage(SubScreen.SessionView(it)) }
+            }
             is DeepLinkTarget.Tab -> { selectedTab = target.tabKey; detail = null }
             is DeepLinkTarget.Settings -> { selectedTab = "settings"; detail = null }
             is DeepLinkTarget.Substance -> detail = DetailPage(SubScreen.SubstanceView(target.name))
@@ -163,16 +177,17 @@ fun App(
     }
 
     if (isLocked && repository != null) {
+        fun unlock(profileId: String, decoy: Boolean) {
+            scope.launch {
+                val switch = repository.switchProfile(profileId, asDecoy = decoy)
+                switch.join()
+                if (!switch.isCancelled) isLocked = false
+            }
+        }
         AppLockScreen(
             profiles = repository.profiles,
-            onUnlockMain = {
-                isLocked = false
-                repository.switchProfile(repository.profiles.activeProfileId(), asDecoy = false)
-            },
-            onUnlockDecoy = {
-                isLocked = false
-                repository.switchProfile(ProfileManager.DECOY_ID, asDecoy = true)
-            },
+            onUnlockMain = { unlock(repository.profiles.activeProfileId(), decoy = false) },
+            onUnlockDecoy = { unlock(ProfileManager.DECOY_ID, decoy = true) },
         )
         return
     }
@@ -239,6 +254,13 @@ fun App(
 
     val visibleTab = tabs.firstOrNull { it.key == selectedTab }?.key ?: tabs.first().key
     val onboarding = repository != null && state.catalogReady && !state.profile.onboardingDone && !state.isDecoyActive
+    val updates = updater?.takeIf { state.catalogReady && !state.isDecoyActive && !onboarding }
+    if (updates != null) {
+        LifecycleResumeEffect(updates) {
+            updates.onForeground()
+            onPauseOrDispose {}
+        }
+    }
     RoutedShell(
         destinations = tabs,
         selectedTab = visibleTab,
@@ -453,7 +475,7 @@ fun App(
                     onOpenInteractions = { open(SubScreen.ToolView(ToolRoute.INTERACTIONS)) },
                     onCheckOffMed = { item, slot -> repository?.checkOffMedSlot(item, slot) },
                     obscured = visibleTab != key || detail != null || showQuickLog ||
-                        showCustomFromQl != null || encryptedImportDraft != null || onboarding,
+                        showCustomFromQl != null || encryptedImportDraft != null || onboarding || updates?.open == true,
                     onOpenMyMeds = { open(SubScreen.ToolView(ToolRoute.MY_MEDS)) },
                 )
                 "library" -> LibraryPage(isTab = true)
@@ -479,9 +501,14 @@ fun App(
                     onSwitchProfile = repository?.let { r -> { id -> r.switchProfile(id, asDecoy = false) } },
                     onCreateProfile = repository?.let { r -> r::createLocalProfile },
                     onLockNow = { isLocked = true },
+                    updates = updates,
                 )
             }
         }
+    }
+
+    if (updates?.open == true && !showQuickLog && showCustomFromQl == null && encryptedImportDraft == null) {
+        UpdatesSheet(updates)
     }
 
     if (showQuickLog && repository != null) {

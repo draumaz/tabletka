@@ -40,6 +40,7 @@ import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.features.journal.FlowRowCompat
 import xyz.draumaz.tabletka.features.tools.ToolFrame
+import xyz.draumaz.tabletka.updates.UpdateModel
 
 @Composable
 fun PaletteSheet(selected: Palette, dismiss: () -> Unit, choose: (Palette) -> Unit) {
@@ -131,7 +132,7 @@ private fun SettingsFooter(messages: SnackbarHostState, onCredits: () -> Unit) {
 }
 
 @Composable
-fun PageScope.SettingsPage(
+internal fun PageScope.SettingsPage(
     prefs: Preferences,
     tabLabels: Map<String, String>,
     messages: SnackbarHostState,
@@ -144,6 +145,7 @@ fun PageScope.SettingsPage(
     onSwitchProfile: ((String) -> Unit)? = null,
     onCreateProfile: ((String) -> Unit)? = null,
     onLockNow: (() -> Unit)? = null,
+    updates: UpdateModel? = null,
 ) {
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
     var creditsOpen by rememberSaveable { mutableStateOf(false) }
@@ -220,17 +222,31 @@ fun PageScope.SettingsPage(
                     },
                 )
             }
+            if (updates != null) {
+                Group({
+                    val detail = when {
+                        updates.ready -> "Ready to install"
+                        updates.progress != null -> "Downloading update"
+                        updates.available != null -> "Version ${updates.available?.version} available"
+                        else -> "Version ${BuildConfig.VERSION_NAME} · Check GitHub"
+                    }
+                    ActionRow("App updates", detail, Icons.Rounded.SystemUpdate, Tone.Primary, updates::show)
+                })
+            }
             SpringFilledTonalButton(
                 onClick = {
                     val previous = prefs
+                    val checkedAutomatically = updates?.automatic == true
                     change(Preferences())
+                    updates?.setAutomaticChecks(false)
                     scope.launch {
                         if (messages.showSnackbar(restored, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                             update(previous)
+                            updates?.setAutomaticChecks(checkedAutomatically)
                         }
                     }
                 },
-                enabled = prefs != Preferences(),
+                enabled = prefs != Preferences() || updates?.automatic == true,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             ) {
                 Icon(Icons.Rounded.Restore, null)

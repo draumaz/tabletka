@@ -9,6 +9,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 sealed class DeepLinkTarget {
+    data object ActiveNow : DeepLinkTarget()
     data class Tab(val tabKey: String) : DeepLinkTarget()
     data class QuickLog(
         val substance: String? = null,
@@ -44,6 +45,7 @@ object DeepLinkCodec {
         val query = parseQuery(uri.rawQuery)
 
         return when (host) {
+            "active" -> DeepLinkTarget.ActiveNow
             "journal", "day" -> DeepLinkTarget.Tab("journal")
             "library" -> DeepLinkTarget.Tool("library")
             "tools" -> DeepLinkTarget.Tab("tools")

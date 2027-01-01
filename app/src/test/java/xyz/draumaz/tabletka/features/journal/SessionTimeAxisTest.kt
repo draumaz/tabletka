@@ -261,6 +261,32 @@ class SessionTimeAxisTest {
         assertEquals(spaced, markerCenters(spaced, 18f, 170f))
     }
 
+    @Test fun activeMarkersClearTheLiveDotsWithoutMovingToOtherTimes() {
+        val now = listOf(Offset(50f, 34f), Offset(50f, 70f))
+        val anchors = listOf(Offset(49f, 35f), Offset(52f, 72f), Offset(85f, 70f))
+        val symbols = markerCenters(anchors, 16f, 104f, reserved = now)
+        assertEquals(anchors.map { it.x }, symbols.map { it.x })
+        assertEquals(anchors.last(), symbols.last())
+        assertTrue(symbols.all { marker -> now.none { (marker - it).getDistance() < 16f } })
+    }
+
+    @Test fun activeMarkersUseTheSelectedIntakesUnitAndPhaseTimesEvenInAmountMode() {
+        val first = session.doses.first().copy(unit = "mg")
+        val later = first.copy(id = "latest", unit = "mL", timestampMs = start + hour)
+        val projection = SessionProjection(session.copy(doses = listOf(first, later)),
+            { SubstanceCategory.STIMULANT }, { 120.0 })
+        val chart = SessionChart(end, listOf("mg", "mL").map { unit ->
+            val sample = BodyLevelSeries(first.substance, unit, listOf(start to 0.0, end to 2.0), 2.0)
+            SessionCurve(ChartSeries(first.substance, Color.Red, sample.normalizedPoints), sample)
+        }, false)
+        val latest = requireNotNull(chart.activeTrack(projection, later.id))
+        assertSame(chart.curves.last().line, latest.line)
+        assertSame(chart.curves.first().line, chart.activeTrack(projection, first.id)?.line)
+        assertEquals(later.timestampMs, latest.phases.first().startMs)
+        assertNull(chart.activeTrack(projection, "absent"))
+        assertNull(chart.copy(curves = chart.curves.take(1)).activeTrack(projection, later.id))
+    }
+
     @Test fun previewAndDetailCanFindTheLatestDoseBeyondTheThirdCurveAndAmongRepeats() {
         val entries = List(4) { index ->
             DoseEntry(substance = "Line $index", amount = 1.0, timestampMs = start + index * minute)

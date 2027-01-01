@@ -216,6 +216,7 @@ fun JournalScreen(
                         phasesByDose = phasesByDose,
                         nowMs = nowMs,
                         session = activeSession,
+                        activeDoseId = latestDose?.id,
                         effectProfiles = state.effectProfiles,
                         mode = state.profile.timelineCurveMode,
                         categoryFor = categoryFor,
@@ -422,6 +423,7 @@ private fun ActiveNowHeroCard(
     phasesByDose: Map<String, List<PhaseWindow>>,
     nowMs: Long,
     session: Session?,
+    activeDoseId: String?,
     effectProfiles: Map<String, DurationProfile>,
     mode: TimelineCurveMode,
     categoryFor: (String) -> SubstanceCategory,
@@ -453,9 +455,9 @@ private fun ActiveNowHeroCard(
                     }
                 }
             }
-            if (session != null) {
+            if (session != null && activeDoseId != null) {
                 val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
-                ActiveSessionChart(session, projection, mode, nowMs)
+                ActiveSessionChart(session, projection, mode, nowMs, activeDoseId)
             }
             // Keep the amount bars on one scale even with different phase names.
             val phases = active.map { phasesByDose[it.lastDose.id].orEmpty().phaseAt(nowMs)?.phase }

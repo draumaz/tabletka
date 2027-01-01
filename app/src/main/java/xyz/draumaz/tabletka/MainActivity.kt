@@ -5,17 +5,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
-import xyz.draumaz.tabletka.data.store.TabletkaRepository
 import xyz.draumaz.tabletka.design.DraumazTheme
 import xyz.draumaz.tabletka.settings.PreferenceStore
+import xyz.draumaz.tabletka.updates.UpdateModel
+import xyz.draumaz.tabletka.widget.ActiveNowWidget
 
 class MainActivity : ComponentActivity() {
-    private lateinit var repository: TabletkaRepository
+    private val updater by viewModels<UpdateModel>()
     private var deepLinkUrl by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,7 +25,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         val prefs = PreferenceStore(applicationContext)
-        repository = TabletkaRepository(applicationContext)
+        val repository = (application as TabletkaApplication).repository
         deepLinkUrl = intent?.dataString
 
         setContent {
@@ -38,10 +40,14 @@ class MainActivity : ComponentActivity() {
                 App(
                     prefs = prefs.value,
                     messages = remember { SnackbarHostState() },
-                    update = prefs::update,
+                    update = { prefs.update(it); ActiveNowWidget.refresh(applicationContext) },
                     repository = repository,
+                    updater = updater,
                     pendingDeepLink = deepLinkUrl,
-                    onConsumeDeepLink = { deepLinkUrl = null },
+                    onConsumeDeepLink = {
+                        deepLinkUrl = null
+                        intent.data = null
+                    },
                 )
             }
         }
@@ -49,6 +55,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         intent.dataString?.let { deepLinkUrl = it }
     }
 }

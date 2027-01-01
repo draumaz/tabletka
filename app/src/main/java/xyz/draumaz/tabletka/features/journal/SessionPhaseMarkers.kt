@@ -73,9 +73,11 @@ internal class PhaseTrack(dose: DoseProjection, val line: ChartSeries) {
     }
 }
 
-internal fun markerCenters(anchors: List<Offset>, diameter: Float, height: Float): List<Offset> = buildList {
+internal fun markerCenters(
+    anchors: List<Offset>, diameter: Float, height: Float, reserved: List<Offset> = emptyList(),
+): List<Offset> = buildList {
     for (point in anchors) {
-        val nearby = filter { abs(point.x - it.x) < diameter }
+        val nearby = (this + reserved).filter { abs(point.x - it.x) < diameter }
         val levels = listOf(point.y) + nearby.flatMap { listOf(it.y - diameter, it.y + diameter) }
         val y = levels.filter { y ->
             y in 0f..height && nearby.none { abs(it.y - y) < diameter - 0.01f }

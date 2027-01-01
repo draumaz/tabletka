@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -65,77 +66,86 @@ fun MultiCurveChart(
     val nowColor = (guideColor ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.55f)
     val noteColor = guideColor ?: MaterialTheme.colorScheme.tertiary
     Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val padY = CurvePadding.toPx()
-        val usableH = (h - padY * 2).coerceAtLeast(1f)
-        fun xAt(timeMs: Long) = chartX(timeMs, startMs, endMs, w)
+        drawMultiCurveChart(series, startMs, endMs, nowMs, noteMarkersMs, showFill, doseMarkers, gridColor, nowColor, noteColor)
+    }
+}
 
-        // Horizontal guide lines
-        for (frac in listOf(0.25f, 0.5f, 0.75f)) {
-            val gy = padY + usableH * (1f - frac)
-            drawLine(gridColor, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+/** Shared by the Compose charts and the home widget's bitmap. */
+internal fun DrawScope.drawMultiCurveChart(
+    series: List<ChartSeries>, startMs: Long, endMs: Long, nowMs: Long?,
+    noteMarkersMs: List<Long>, showFill: Boolean, doseMarkers: List<Pair<Long, Color>>,
+    gridColor: Color, nowColor: Color, noteColor: Color,
+) {
+    val w = size.width
+    val h = size.height
+    val padY = CurvePadding.toPx()
+    val usableH = (h - padY * 2).coerceAtLeast(1f)
+    fun xAt(timeMs: Long) = chartX(timeMs, startMs, endMs, w)
+
+    // Horizontal guide lines
+    for (frac in listOf(0.25f, 0.5f, 0.75f)) {
+        val gy = padY + usableH * (1f - frac)
+        drawLine(gridColor, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+    }
+
+    for (s in series) {
+        if (s.points.size < 2) continue
+        val linePath = Path()
+        val fillPath = Path()
+        var firstX = 0f
+        var lastX = 0f
+        s.points.forEachIndexed { i, (ts, v) ->
+            val x = xAt(ts)
+            val y = curveY(v, h, padY)
+            if (i == 0) {
+                firstX = x
+                linePath.moveTo(x, y)
+                fillPath.moveTo(x, h - padY)
+                fillPath.lineTo(x, y)
+            } else {
+                linePath.lineTo(x, y)
+                fillPath.lineTo(x, y)
+            }
+            lastX = x
         }
-
-        for (s in series) {
-            if (s.points.size < 2) continue
-            val linePath = Path()
-            val fillPath = Path()
-            var firstX = 0f
-            var lastX = 0f
-            s.points.forEachIndexed { i, (ts, v) ->
-                val x = xAt(ts)
-                val y = curveY(v, h, padY)
-                if (i == 0) {
-                    firstX = x
-                    linePath.moveTo(x, y)
-                    fillPath.moveTo(x, h - padY)
-                    fillPath.lineTo(x, y)
-                } else {
-                    linePath.lineTo(x, y)
-                    fillPath.lineTo(x, y)
-                }
-                lastX = x
-            }
-            if (showFill) {
-                fillPath.lineTo(lastX, h - padY)
-                fillPath.close()
-                drawPath(
-                    fillPath,
-                    Brush.verticalGradient(listOf(s.color.copy(alpha = 0.24f), s.color.copy(alpha = 0.0f))),
-                )
-            }
+        if (showFill) {
+            fillPath.lineTo(lastX, h - padY)
+            fillPath.close()
             drawPath(
-                linePath,
-                s.color,
-                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                fillPath,
+                Brush.verticalGradient(listOf(s.color.copy(alpha = 0.24f), s.color.copy(alpha = 0.0f))),
             )
-            // Session curves share a sampling start even when the doses were hours apart.
-            if (doseMarkers.isEmpty()) {
-                drawCircle(s.color, radius = 3.dp.toPx(), center = Offset(firstX, curveY(s.points.first().second, h, padY)))
-            }
         }
+        drawPath(
+            linePath,
+            s.color,
+            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        // Session curves share a sampling start even when the doses were hours apart.
+        if (doseMarkers.isEmpty()) {
+            drawCircle(s.color, radius = 3.dp.toPx(), center = Offset(firstX, curveY(s.points.first().second, h, padY)))
+        }
+    }
 
-        for ((time, color) in doseMarkers) {
-            if (time in startMs..endMs) {
-                drawCircle(color, radius = 3.dp.toPx(), center = Offset(xAt(time), h - padY))
-            }
+    for ((time, color) in doseMarkers) {
+        if (time in startMs..endMs) {
+            drawCircle(color, radius = 3.dp.toPx(), center = Offset(xAt(time), h - padY))
         }
+    }
 
-        // Note markers
-        for (nm in noteMarkersMs) {
-            if (nm in startMs..endMs) {
-                val nx = xAt(nm)
-                drawLine(noteColor.copy(alpha = 0.6f), Offset(nx, padY), Offset(nx, h - padY), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
-                drawCircle(noteColor, radius = 3.5.dp.toPx(), center = Offset(nx, padY + 4.dp.toPx()))
-            }
+    // Note markers
+    for (nm in noteMarkersMs) {
+        if (nm in startMs..endMs) {
+            val nx = xAt(nm)
+            drawLine(noteColor.copy(alpha = 0.6f), Offset(nx, padY), Offset(nx, h - padY), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
+            drawCircle(noteColor, radius = 3.5.dp.toPx(), center = Offset(nx, padY + 4.dp.toPx()))
         }
+    }
 
-        // Now vertical line
-        if (nowMs != null && nowMs in startMs..endMs) {
-            val nx = xAt(nowMs)
-            drawLine(nowColor, Offset(nx, 0f), Offset(nx, h), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
-        }
+    // Now vertical line
+    if (nowMs != null && nowMs in startMs..endMs) {
+        val nx = xAt(nowMs)
+        drawLine(nowColor, Offset(nx, 0f), Offset(nx, h), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
     }
 }
 

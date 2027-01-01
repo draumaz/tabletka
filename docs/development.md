@@ -27,6 +27,19 @@ python3 tools/build_catalog.py --verify
 The release task produces a minified, unsigned APK. Sign it with your own Android release key
 and use that same key for future updates. Keep signing files and passwords out of Git.
 
+## GitHub updates
+
+Tabletka checks the latest stable release of `draumaz/tabletka`. Increment both `versionCode`
+and the numeric `versionName` in `app/build.gradle.kts`. Use a matching release tag such as
+`v1.1.0` for version `1.1.0` and attach one signed, universal APK such as
+`Tabletka-1.1.0-release.apk`. Include user-facing changes in the release notes. Drafts and
+prereleases are excluded. Pushing a commit or tag alone does not trigger an update.
+
+The app checks the file length and GitHub's SHA-256 digest when provided. It verifies that
+the package name and signer match the installed app, the APK's version matches the release,
+the version code increases, and the device meets the minimum Android version. Debug APKs and
+builds signed with a different key cannot update the official installation.
+
 ## Catalog
 
 The [catalog](../app/src/main/assets/tabletka_catalog.db) ships in the APK. Building the app
@@ -49,6 +62,8 @@ Paths below are relative to [the app package](../app/src/main/java/xyz/draumaz/t
 | Shared UI, motion and charts | `design/` |
 | Journal, Quick Log, library, tools, insights and lock | `features/` |
 | Preferences, backups and import controls | `settings/` |
+| Home screen widget and shared Active now graph | `widget/`, `features/journal/ActiveChart.kt` |
+| GitHub release checks, downloads and installer handoff | `updates/` |
 | Entries, schedules and substance types | `domain/` |
 | Search, timelines, interaction rules, inventory and calendar calculations | `engine/` |
 | Catalog and journal databases, profiles, notifications and file formats | `data/` |

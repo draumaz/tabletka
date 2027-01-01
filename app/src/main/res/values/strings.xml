@@ -8,6 +8,19 @@
     <string name="log_dose">Log dose</string>
     <string name="active_now">Active now</string>
     <string name="amount_only">Amount only</string>
+    <string name="widget_description">See your active session, estimated phases and amounts. Tap to open Tabletka or log a dose.</string>
+    <string name="widget_open">Open Tabletka</string>
+    <string name="widget_private">Open Tabletka to view your journal</string>
+    <string name="widget_empty">No active estimates</string>
+    <string name="widget_refresh">Refresh estimates</string>
+    <string name="widget_updated">Updated %1$s. Tap to refresh.</string>
+    <string name="widget_estimates">Estimates · Not medical advice</string>
+    <plurals name="widget_more">
+        <item quantity="one">+%1$d more</item>
+        <item quantity="other">+%1$d more</item>
+    </plurals>
+    <string name="widget_dot" translatable="false">●</string>
+    <string name="widget_preview_row">Caffeine · Peak</string>
     <string name="estimated_phases">Estimated phase starts</string>
     <string name="palette">Palette</string>
     <string name="lilac">Lilac</string>

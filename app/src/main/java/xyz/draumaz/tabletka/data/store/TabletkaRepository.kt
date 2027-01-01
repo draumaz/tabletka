@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,9 +60,9 @@ data class JournalState(
  * the read-only offline substance catalog, custom-substance overlays (`SubstanceLibrary`),
  * derived PK/interaction/tolerance snapshots, recovery backups, and batch cleanup tools.
  */
-class TabletkaRepository(private val context: Context) {
+class TabletkaRepository(private val context: Context, private val onJournalChanged: () -> Unit = {}) {
     val catalog = CatalogDatabase(context)
-    val profiles = ProfileManager(context)
+    val profiles = ProfileManager(context, onJournalChanged)
     val reminders = ReminderScheduler(context)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -78,8 +79,9 @@ class TabletkaRepository(private val context: Context) {
         }
     }
 
-    fun switchProfile(profileId: String, asDecoy: Boolean = false) {
-        scope.launch {
+    fun switchProfile(profileId: String, asDecoy: Boolean = false) = scope.launch {
+        state.first { it.catalogReady }
+        sessionEdits.withLock {
             journalDb.close()
             if (!asDecoy) profiles.setActiveProfileId(profileId)
             journalDb = JournalDatabase(context, profileId)
@@ -211,6 +213,7 @@ class TabletkaRepository(private val context: Context) {
         val visibleProfiles = if (isDecoyOverride) listOf(activeMeta) else allProfiles.filterNot { it.isDecoy }
         val snaps = if (isDecoyOverride) emptyList() else listSnapshots()
 
+        val wasReady = _state.value.catalogReady
         _state.value = JournalState(
             catalogReady = catalog.isLoaded,
             activeProfile = activeMeta,
@@ -233,6 +236,7 @@ class TabletkaRepository(private val context: Context) {
             snapshots = snaps,
             summaries = mergedSummaries,
         )
+        if (wasReady) onJournalChanged()
     }
 
     /** Overlay-aware substance detail resolver (SubstanceLibrary facade). */

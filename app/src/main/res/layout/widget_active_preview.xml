@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_surface" android:orientation="vertical"
+    android:padding="14dp">
+    <TextView style="@style/WidgetText.Title" android:layout_width="match_parent"
+        android:layout_height="36dp" android:text="@string/active_now"
+        android:drawableEnd="@drawable/widget_plus" />
+    <ImageView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:scaleType="fitXY" android:src="@drawable/widget_preview"
+        android:contentDescription="@string/widget_description" />
+    <TextView style="@style/WidgetText" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="@string/widget_preview_row" />
+</LinearLayout>

@@ -14,6 +14,7 @@ import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.domain.DailyDoseItem
 import xyz.draumaz.tabletka.domain.NotificationPrefs
 import xyz.draumaz.tabletka.domain.doseFormatted
+import xyz.draumaz.tabletka.updates.UpdateInstaller
 import java.util.Calendar
 
 /**
@@ -152,6 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) UpdateInstaller(context).clearAfterInstall()
         // Lightweight reschedule hook; full journal reschedule runs on app open if DB is locked.
         ReminderScheduler(context)
     }

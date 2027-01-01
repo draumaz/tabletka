@@ -1,5 +1,6 @@
 package xyz.draumaz.tabletka.design
 
+import android.content.Context
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -78,12 +79,13 @@ internal fun brandScheme(palette: Palette, dark: Boolean): ColorScheme {
 @Composable
 fun paletteScheme(palette: Palette, dark: Boolean): ColorScheme {
     val context = LocalContext.current
-    return remember(context, palette, dark) {
-        if (palette == Palette.Wallpaper && Build.VERSION.SDK_INT >= 31) {
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else brandScheme(palette, dark)
-    }
+    return remember(context, palette, dark) { paletteScheme(context, palette, dark) }
 }
+
+internal fun paletteScheme(context: Context, palette: Palette, dark: Boolean): ColorScheme =
+    if (palette == Palette.Wallpaper && Build.VERSION.SDK_INT >= 31) {
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else brandScheme(palette, dark)
 
 private val shapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(14.dp),
