@@ -9,15 +9,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.CombinationProduct
 import xyz.draumaz.tabletka.domain.DailyDoseItem
+import xyz.draumaz.tabletka.domain.DoseEntry
 import xyz.draumaz.tabletka.domain.LibraryMode
 import xyz.draumaz.tabletka.domain.SubstanceSummary
 import xyz.draumaz.tabletka.engine.SearchEngine
+import xyz.draumaz.tabletka.features.journal.formatRelativeTime
 
 internal data class QuickMatches(
     val term: String,
@@ -55,6 +59,29 @@ internal fun rememberQuickMatches(
         }
     }
     return results
+}
+
+internal fun LazyListScope.recentRows(recent: List<DoseEntry>, nowMs: Long, onPick: (DoseEntry) -> Unit) {
+    if (recent.isEmpty()) return
+    item(key = "recentHeader") {
+        Text(
+            "Recently logged",
+            Modifier.padding(top = 12.dp, bottom = 5.dp).semantics { heading() },
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    itemsIndexed(recent, key = { _, dose -> "recent:${dose.id}" }) { index, dose ->
+        val time = formatRelativeTime(dose.timestampMs, nowMs)
+        MatchRow(
+            name = quickLogTitle(
+                dose.substance, dose.displayNameSnapshot, dose.productName, dose.isomer, dose.releaseForm, dose.saltForm,
+            ),
+            detail = "${dose.recentAmount()} · ${dose.route.displayName} · $time",
+            index = index, count = recent.size, combination = false, enabled = true,
+            modifier = Modifier.animateItem(placementSpec = null),
+        ) { onPick(dose) }
+    }
 }
 
 internal fun LazyListScope.matchRows(
@@ -108,7 +135,7 @@ private fun MatchRow(
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleSmallEmphasized)
-                Text(detail, style = MaterialTheme.typography.bodySmall,
+                Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = if (combination) colors.onSecondaryContainer else colors.onSurfaceVariant)
             }
             Icon(if (combination) Icons.Rounded.Layers else Icons.Rounded.AddCircleOutline, null,

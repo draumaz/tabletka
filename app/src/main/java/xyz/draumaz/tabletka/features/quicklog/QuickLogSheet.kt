@@ -31,6 +31,7 @@ import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
 import xyz.draumaz.tabletka.features.journal.FlowRowCompat
 import xyz.draumaz.tabletka.features.journal.MealChips
+import xyz.draumaz.tabletka.features.journal.sessionClock
 
 private class Pick(
     val name: String,
@@ -158,6 +159,11 @@ fun QuickLogSheet(
         val results = if (term.isEmpty()) null else rememberQuickMatches(
             term, state.summaries, state.profile.libraryMode, combinationProducts, state.dailyItems,
         )
+        val showRecent = results == null && next == null && (staged.isEmpty() || focused) && state.doses.isNotEmpty()
+        val recentTime = if (showRecent) sessionClock(Long.MAX_VALUE, emptyList()) else null
+        val recent = remember(state.doses, recentTime) {
+            recentTime?.let { recentDoses(state.doses, it) }.orEmpty()
+        }
         val expanded = focused || query.isNotEmpty() || staged.isNotEmpty() || next != null
         val bottom = WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
         // SheetFrame already reserves the status bar. Expand to that stable boundary.
@@ -185,6 +191,12 @@ fun QuickLogSheet(
                     onRoutine = { finishTyping(); stageRoutine(it); query = "" },
                     onCustom = { finishTyping(); onCreateCustom(it) },
                 )
+            } else if (recentTime != null) {
+                recentRows(recent, recentTime) { dose ->
+                    finishTyping()
+                    staged.add(dose.asNewDraft())
+                    query = ""
+                }
             }
 
             if (next != null) {
@@ -231,7 +243,12 @@ fun QuickLogSheet(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.displayName ?: item.substance, style = MaterialTheme.typography.titleMediumEmphasized)
+                                Text(
+                                    quickLogTitle(
+                                        item.substance, item.displayName, item.productName, item.isomer, item.releaseForm, item.saltForm,
+                                    ),
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                )
                                 if (ladder != null) {
                                     Crossfade(level, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "dose level") {
                                         Text(
@@ -270,13 +287,22 @@ fun QuickLogSheet(
                             ) { Icon(Icons.Rounded.Add, "Increase") }
                         }
 
-                        // Unit quick pills
-                        FlowRowCompat(listOf("µg", "mg", "g", "mL", "tabs", "caps", "puffs", "drinks")) { u ->
+                        // Keep an imported unit or route available even after trying another choice.
+                        val units = remember(item.id) {
+                            listOf("µg", "mg", "g", "mL", "tabs", "caps", "puffs", "drinks", item.unit).distinct()
+                        }
+                        FlowRowCompat(units) { u ->
                             SpringFilterChip(item.unit == u, { staged[idx] = item.copy(unit = u) }, { Text(u) })
                         }
 
-                        // Route pills
-                        FlowRowCompat(listOf(RouteOfAdministration.ORAL, RouteOfAdministration.SUBLINGUAL, RouteOfAdministration.INSUFFLATION, RouteOfAdministration.INHALATION, RouteOfAdministration.INTRAMUSCULAR, RouteOfAdministration.SUBCUTANEOUS)) { r ->
+                        val routes = remember(item.id) {
+                            listOf(
+                                RouteOfAdministration.ORAL, RouteOfAdministration.SUBLINGUAL,
+                                RouteOfAdministration.INSUFFLATION, RouteOfAdministration.INHALATION,
+                                RouteOfAdministration.INTRAMUSCULAR, RouteOfAdministration.SUBCUTANEOUS, item.route,
+                            ).distinct()
+                        }
+                        FlowRowCompat(routes) { r ->
                             SpringFilterChip(item.route == r, { staged[idx] = item.copy(route = r) }, { Text(r.shortName) })
                         }
 

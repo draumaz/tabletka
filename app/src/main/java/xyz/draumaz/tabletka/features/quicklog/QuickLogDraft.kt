@@ -4,9 +4,59 @@ import xyz.draumaz.tabletka.domain.*
 import java.math.BigDecimal
 import java.util.UUID
 
+/** The active journal is already ordered by descending dose time. Stop after five distinct items. */
+internal fun recentDoses(newestFirst: List<DoseEntry>, nowMs: Long): List<DoseEntry> =
+    newestFirst.asSequence()
+        .filter { it.timestampMs <= nowMs && it.substance.isNotBlank() }
+        .filter { it.isUnknownDose || (it.amount.isFinite() && it.amount >= 0.0) }
+        .distinctBy { it.identityKey to it.productName.orEmpty().trim().lowercase() }
+        .take(5)
+        .toList()
+
+private val DoseEntry.isEstimate
+    get() = !isUnknownDose && (isApproximate || (amountDeviation ?: 0.0) > 0.0)
+
+/** Match the editable value, including quantities too small for a rounded chart label. */
+internal fun DoseEntry.recentAmount(): String {
+    if (isUnknownDose) return "Unknown amount"
+    val prefix = if (isEstimate) "~" else ""
+    return "$prefix${amount.editableAmount()} ${DoseQuantity.normalizeUnit(unit)}"
+}
+
+// A combination product can have separate rows for each ingredient.
+internal fun quickLogTitle(
+    substance: String, displayName: String?, productName: String?, vararg forms: String?,
+): String {
+    val title = when {
+        productName.isNullOrBlank() -> displayName?.takeIf { it.isNotBlank() } ?: substance
+        productName.equals(substance, ignoreCase = true) -> productName
+        else -> "$productName · $substance"
+    }
+    return (listOf(title) + forms.filterNot { it.isNullOrBlank() || it == "0" }).joinToString(" · ")
+}
+
+/** Start a new entry. Time, session, notes, tags and other context belong to the original log. */
+internal fun DoseEntry.asNewDraft() = StagedDose(
+    substance = substance,
+    substanceUid = substanceUid,
+    displayName = displayNameSnapshot,
+    amountText = if (isUnknownDose) "" else amount.editableAmount(),
+    unit = DoseQuantity.normalizeUnit(unit),
+    route = route,
+    isApproximate = isEstimate,
+    isUnknown = isUnknownDose,
+    productName = productName,
+    releaseForm = releaseForm,
+    saltForm = saltForm,
+    isomer = isomer,
+    volumeMl = volumeMl,
+    abv = abv,
+)
+
 internal data class StagedDose(
     val id: String = UUID.randomUUID().toString(),
     val substance: String,
+    val substanceUid: String? = null,
     val displayName: String? = null,
     val amountText: String = "10",
     val unit: String = "mg",
@@ -52,6 +102,7 @@ internal fun entriesForSave(
     return staged.map { s ->
         DoseEntry(
             substance = s.substance,
+            substanceUid = s.substanceUid,
             displayNameSnapshot = s.displayName,
             amount = if (s.isUnknown) 0.0 else s.amount ?: return null,
             unit = DoseQuantity.normalizeUnit(s.unit),

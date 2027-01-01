@@ -31,6 +31,9 @@ Tabletka runs on **Android 11 or later**. You can [build an APK from source](doc
    lunch that you took something at 8:15 this morning, you can put it in the right place.
 5. Tap **Save entry**. To record several items together, add them before saving.
 
+Logging something again? **Recently logged** shows your last five distinct items below the search
+box. Tap one to reuse its amount, unit and route. Review the details and time, then tap **Save entry**.
+
 Already have a journal? Choose **Import existing journal** on the welcome screen. Tabletka can
 read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CSV files.
 

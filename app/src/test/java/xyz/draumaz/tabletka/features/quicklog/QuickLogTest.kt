@@ -70,6 +70,73 @@ class QuickLogTest {
         assertNull(entriesForSave(batch, EntryTime.Relative(0), 2_000_000L, "", null))
     }
 
+    @Test fun recentItemsUseTheLatestDosePerItemAndSkipFutureOrEmptyEntries() {
+        val latest = DoseEntry(substance = "Example", amount = 1.25, timestampMs = 20L)
+        val older = DoseEntry(substance = " example ", amount = 3.0, timestampMs = 18L)
+        val others = List(6) { DoseEntry(substance = "Item $it", amount = 2.0, timestampMs = 16L - it) }
+        val hidden = listOf(
+            latest.copy(timestampMs = 21L), latest.copy(substance = "  "),
+            latest.copy(amount = Double.NaN), latest.copy(amount = -1.0),
+        )
+        assertTrue(recentDoses(emptyList(), 20L).isEmpty())
+        assertTrue(recentDoses(hidden, 20L).isEmpty())
+        assertEquals(listOf(latest) + others.take(4), recentDoses(hidden + latest + older + others, 20L))
+        assertEquals(listOf(older), recentDoses(listOf(older), 20L))
+    }
+
+    @Test fun recentItemsDistinguishProductsIngredientsAndForms() {
+        val a = DoseEntry(substance = "A", amount = 1.0, timestampMs = 20L, productName = "Blend")
+        val b = a.copy(substance = "B")
+        val c = a.copy(productName = "Another")
+        val d = a.copy(releaseForm = "XR")
+        assertEquals(listOf(a, b, c, d), recentDoses(listOf(a, b, c, d, a.copy(productName = " BLEND ")), 20L))
+        assertEquals("Blend · A · XR", quickLogTitle(d.substance, null, d.productName, d.releaseForm))
+        assertEquals("Alias", quickLogTitle("A", "Alias", null, "0", ""))
+    }
+
+    @Test fun recentAmountsMatchTheEditorWithoutRounding() {
+        val exact = DoseEntry(substance = "Example", amount = 0.0000001, unit = "mcg", timestampMs = 50L)
+        assertEquals("0.0000001 µg", exact.recentAmount())
+        val estimated = exact.copy(amount = 13.125, amountDeviation = 0.5)
+        assertEquals("~13.125 µg", estimated.recentAmount())
+        assertTrue(estimated.asNewDraft().isApproximate)
+        assertEquals("Unknown amount", estimated.copy(isUnknownDose = true).recentAmount())
+    }
+
+    @Test fun repeatingStartsAnEditableDraftWithoutCopyingThePreviousEvent() {
+        val original = DoseEntry(
+            substance = "Example", substanceUid = "uid", displayNameSnapshot = "My label",
+            amount = 0.01234567, unit = "µg", route = RouteOfAdministration.TRANSDERMAL,
+            isApproximate = true, productName = "Patch", releaseForm = "XR", saltForm = "A", isomer = "S",
+            timestampMs = 500L, endTimeMs = 800L, notes = "Original", tags = listOf("morning"),
+            sessionId = "yesterday", meal = MealState.LIGHT, medSlotMinutes = 720, hadGrapefruit = true,
+        )
+        val draft = original.asNewDraft()
+        assertEquals("0.01234567", draft.amountText)
+        assertEquals("", draft.notes)
+        val saved = entriesForSave(listOf(draft), EntryTime.Relative(0), 2_000L, "", null)!!.single()
+        assertNotEquals(original.id, saved.id)
+        assertEquals(original.identityKey, saved.identityKey)
+        assertEquals(original.copy(
+            id = saved.id, timestampMs = 2_000L, endTimeMs = null, notes = null, tags = emptyList(),
+            sessionId = null, meal = null, medSlotMinutes = null, hadGrapefruit = null,
+        ), saved)
+        val edited = entriesForSave(listOf(draft.copy(amountText = "0.5")), EntryTime.Exact(1_000L), 2_000L, "new", null)!!.single()
+        assertEquals(0.5, edited.amount, 0.0)
+        assertEquals(1_000L, edited.timestampMs)
+        assertEquals(listOf("new"), edited.tags)
+    }
+
+    @Test fun repeatingAnUnknownDoseDoesNotRevealOrSaveAPlaceholderAmount() {
+        val draft = DoseEntry(substance = "Example", amount = 5.0, timestampMs = 100L, isUnknownDose = true).asNewDraft()
+        assertEquals("", draft.amountText)
+        assertTrue(draft.isUnknown)
+        assertNull(entriesForSave(listOf(draft.copy(isUnknown = false)), EntryTime.Relative(0), 200L, "", null))
+        val saved = entriesForSave(listOf(draft), EntryTime.Relative(0), 200L, "", null)!!.single()
+        assertTrue(saved.isUnknownDose)
+        assertEquals(0.0, saved.amount, 0.0)
+    }
+
     @Test fun letterSearchKeepsAliasRankingAndRespectsLibraryMode() {
         val prefix = caffeine.copy(id = 3, displayName = "Coffee beans", isApprovedMedicine = true, aliases = emptyList())
         val items = listOf(prefix, caffeine)
