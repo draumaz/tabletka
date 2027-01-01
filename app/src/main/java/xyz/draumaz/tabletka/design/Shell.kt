@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -177,7 +178,7 @@ internal fun <T : Any> RoutedShell(
     val surface = MaterialTheme.colorScheme.surface
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Surface(Modifier.fillMaxSize(), color = surface) {
-        // Keep vertical insets inside each scroll range so both system bars are transparent.
+        // Keep vertical insets inside each scroll range so content can pass under both bars.
         BoxWithConstraints(
             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .imePadding(),
@@ -221,6 +222,9 @@ internal fun <T : Any> RoutedShell(
                 }
             }
 
+            // Keep the fade stationary across tab changes and predictive Back.
+            StatusBarFade()
+
             // The overlay never enters AnimatedContent. Keep the bar and feedback in one pane.
             val lane = if (split != null && !split.stacked) split.first.dp else maxWidth
             Box(
@@ -250,6 +254,25 @@ internal fun <T : Any> RoutedShell(
             }
         }
     }
+}
+
+@Composable
+private fun StatusBarFade() {
+    val barHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    if (barHeight <= 0.dp) return
+
+    val surface = MaterialTheme.colorScheme.surface
+    val fade = remember(surface) {
+        Brush.verticalGradient(
+            0f to surface.copy(alpha = 0.70f),
+            0.40f to surface.copy(alpha = 0.62f),
+            0.55f to surface.copy(alpha = 0.52f),
+            0.80f to surface.copy(alpha = 0.14f),
+            1f to surface.copy(alpha = 0f),
+        )
+    }
+    // End within the smallest page gutter so resting headers keep their full contrast.
+    Spacer(Modifier.fillMaxWidth().height(barHeight + 12.dp).background(fade))
 }
 
 @Composable
