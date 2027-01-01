@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,7 +33,12 @@ internal data class SessionCurve(val line: ChartSeries, val body: BodyLevelSerie
 
 @Composable
 internal fun SessionTimelineChart(
-    session: Session, curves: List<SessionCurve>, endMs: Long, modifier: Modifier = Modifier,
+    session: Session,
+    curves: List<SessionCurve>,
+    endMs: Long,
+    cursor: SessionCursor,
+    onSelect: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val series = remember(curves) { curves.map { it.line } }
     val startMs = session.startDateMs
@@ -65,22 +69,24 @@ internal fun SessionTimelineChart(
         }
     }
 
-    var selectedMs by rememberSaveable(session.id, startMs, endMs) { mutableStateOf<Long?>(null) }
-    val timeMs = selectedMs
+    val timeMs = cursor.timeMs
     val focused = ticks.firstOrNull { it.timeMs == timeMs && it.kind != TickKind.CLOCK }
     val priority = remember(ticks, focused) { if (focused == null) ticks else listOf(focused) + (ticks - focused) }
-    val label = timeMs?.let { sessionTimeLabel(it, startMs, zone) }
+    val label = cursor.label
     val readings = if (timeMs == null) emptyList() else curves.mapNotNull { it.readAt(timeMs) }
     val colors = MaterialTheme.colorScheme
     val tap = rememberKeyTap()
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.scrubTimeline(ticks, startMs, endMs, timeMs) { selectedMs = it }) {
+        Column(Modifier.scrubTimeline(ticks, startMs, endMs, timeMs, onSelect)) {
             Box(Modifier.fillMaxWidth().height(170.dp).semantics {
                 contentDescription = "Session timeline"
                 if (label != null) {
                     stateDescription = listOfNotNull(focused?.kind?.description, label).joinToString(" ") +
-                        readings.joinToString(separator = "") { ", ${it.line.label} ${it.value}" }
+                        readings.joinToString(separator = "") { ", ${it.line.label} ${it.value}" } +
+                        cursor.reading?.let {
+                            ". Modeled mood ${it.mood}, focus ${it.focus}, body ${it.body}, heart rate shift ${it.hrShift}"
+                        }.orEmpty()
                 }
                 // Keep the individual milestones accessible even if they share a pixel.
                 val next = ticks.asSequence()
@@ -88,12 +94,12 @@ internal fun SessionTimelineChart(
                     .minByOrNull { it.timeMs }
                 onClick(if (next == null) "Clear marker" else "Next marker") {
                     tap()
-                    selectedMs = next?.timeMs
+                    onSelect(next?.timeMs)
                     true
                 }
                 progressBarRangeInfo = ProgressBarRangeInfo(chartX(timeMs ?: startMs, startMs, endMs, 1f), 0f..1f)
                 setProgress { fraction ->
-                    selectedMs = sessionTimeAt(fraction, 1f, startMs, endMs)
+                    onSelect(sessionTimeAt(fraction, 1f, startMs, endMs))
                     true
                 }
             }) {
@@ -124,7 +130,7 @@ internal fun SessionTimelineChart(
             }
             TimeLabels(priority, startMs, endMs, focused)
         }
-        SessionReadout(curves, label, readings) { selectedMs = null }
+        SessionReadout(curves, label, readings) { onSelect(null) }
     }
 }
 

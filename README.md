@@ -41,9 +41,11 @@ read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CS
 - **What’s active now?** Tap **Active now** to open the session containing the latest active dose.
 - **How did the estimates change?** Slide a finger across the session chart to see the local time
   and each substance’s estimated level. **Effect** shows a percentage of each curve’s peak.
-  Switch to **Amount in body** to see estimated amounts at the same time. Lift your finger to
-  keep the reading, then tap **×** to clear it. Tap a dose or note marker for its exact time.
-  A **+1** means the next day.
+  Switch to **Amount in body** to see estimated amounts at the same time. In both views, the
+  card below the chart shows modeled mood, focus, body and heart rate shift at that moment.
+  Tap a dose or note marker for its exact time. A **+1** means the next day.
+  Lift your finger to keep the reading. Tap **×** to return to **Peaks**, where each value
+  can come from a different time in the session.
 - **Do two sessions belong together?** Open the newer one and tap **Combine with previous
   session**. The option appears when the two sessions span less than 24 hours.
 - **Logged something twice?** Long-press a dose in a session, then tap any others you want to

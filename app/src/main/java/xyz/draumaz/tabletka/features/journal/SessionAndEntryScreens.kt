@@ -29,6 +29,7 @@ import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -74,6 +75,7 @@ fun SessionDetailScreen(
     var confirmCombine by remember(session, previous) { mutableStateOf(false) }
     val startMs = session.startDateMs
     val endMs = maxOf(session.lastDoseDateMs + 6L * 3_600_000L, startMs + 8L * 3_600_000L)
+    var selectedMs by rememberSaveable(session.id, startMs, endMs) { mutableStateOf<Long?>(null) }
 
     val colors = MaterialTheme.colorScheme
     val curves = remember(session.id, session.doses, showBodyMode, colors) {
@@ -100,13 +102,11 @@ fun SessionDetailScreen(
         }
     }
 
-    val effectPreview = remember(session.id, session.doses) {
-        val inputs = session.doses.map { d ->
-            val mg = DoseQuantity.parse(d.amount, d.unit, d.substance).toMilligrams() ?: d.amount
-            EffectEngine.buildDrugInput(d.substance, categoryFor(d.substance), d.timestampMs, mg, halfLifeFor(d.substance), 75.0, 0.75, null)
-        }
-        EffectEngine.simulate(inputs, startMs, endMs, state.profile.bodyWeightKg, stepMinutes = 30.0)
+    val effects = remember(session.id, session.doses, startMs, endMs, state.profile.bodyWeightKg, state.customUnits) {
+        SessionEffects(session, endMs, state.profile.bodyWeightKg, state.customUnits, categoryFor, halfLifeFor)
     }
+    val zone = ZoneId.systemDefault()
+    val cursor by remember(effects, zone) { derivedStateOf { effects.cursorAt(selectedMs, zone) } }
 
     val interactions = remember(session.doses) {
         InteractionEngine.evaluatePairs(
@@ -144,43 +144,14 @@ fun SessionDetailScreen(
 
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                    SessionTimelineChart(session, curves, endMs, Modifier.padding(16.dp))
+                    SessionTimelineChart(
+                        session, curves, endMs, cursor, onSelect = { selectedMs = it }, modifier = Modifier.padding(16.dp),
+                    )
                 }
             }
 
-            if (effectPreview.isNotEmpty()) {
-                item {
-                    val peakMood = effectPreview.maxByOrNull { kotlin.math.abs(it.mood) } ?: effectPreview.first()
-                    val peakFocus = effectPreview.maxByOrNull { kotlin.math.abs(it.focus) } ?: effectPreview.first()
-                    val peakBody = effectPreview.maxByOrNull { it.bodyPct } ?: effectPreview.first()
-                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Modeled effect estimates", style = MaterialTheme.typography.titleMediumEmphasized)
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Column(Modifier.padding(end = 8.dp)) {
-                                    Text("Mood", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(peakMood.moodWord, style = MaterialTheme.typography.titleSmallEmphasized)
-                                }
-                                Column(Modifier.padding(end = 8.dp)) {
-                                    Text("Focus", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(peakFocus.focusWord, style = MaterialTheme.typography.titleSmallEmphasized)
-                                }
-                                Column {
-                                    Text("Body", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${peakBody.bodyWord} (${peakBody.bodyPct.toInt()}%)", style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"))
-                                }
-                            }
-                            if (peakBody.deltaHr >= 2.0) {
-                                Text(
-                                    "Peak modeled HR shift: +${peakBody.deltaHr.toInt()} bpm · Population estimate",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+            item {
+                SessionEffectEstimates(cursor.reading, cursor.label, effects.excludedCount)
             }
 
             if (interactions.isNotEmpty()) {

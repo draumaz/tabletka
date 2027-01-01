@@ -2,6 +2,7 @@ package xyz.draumaz.tabletka.engine
 
 import xyz.draumaz.tabletka.domain.SubstanceCategory
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
@@ -177,31 +178,91 @@ object EffectEngine {
         eta: RandomEffects = RandomEffects(),
     ): List<EffectPoint> {
         if (endMs <= startMs) return emptyList()
-        val wtScale = if (weightKg > 25.0) (weightKg / 70.0).coerceIn(0.65, 1.55) else 1.0
-        val clMultGlobal = run {
+        val model = Model(doses, weightKg, eta)
+        val state = ModelState()
+        val steps = ((endMs - startMs) / (stepMinutes * 60_000.0)).toInt().coerceIn(2, 600)
+        return List(steps + 1) { i ->
+            val tMs = startMs + (i * stepMinutes * 60_000.0).toLong()
+            state.advance(model, tMs, stepMinutes / 60.0)
+        }
+    }
+
+    /**
+     * Keep the model's history at each half-hour sample. Between samples, advance a
+     * copy of the preceding state to the cursor. This makes reversals independent of
+     * drag history and avoids interpolating a later intake into an earlier reading.
+     */
+    class SessionTimeline(
+        doses: List<DrugInput>,
+        private val startMs: Long,
+        private val endMs: Long,
+        weightKg: Double = 70.0,
+    ) {
+        private class Checkpoint(val point: EffectPoint, val state: ModelState)
+
+        private val model = Model(doses, weightKg, RandomEffects())
+        private val checkpoints: List<Checkpoint>
+        val samples: List<EffectPoint> get() = checkpoints.map { it.point }
+
+        init {
+            require(endMs >= startMs)
+            val span = endMs - startMs
+            // Cover the exact chart end, even for a partial last step or a very long session.
+            val stepMs = maxOf(30 * 60_000L, ceil(span / 600.0).toLong())
+            val steps = ceil(span.toDouble() / stepMs).toInt()
+            val state = ModelState()
+            var previousMs = startMs
+            checkpoints = List(steps + 1) { i ->
+                val time = if (i == steps) endMs else startMs + i * stepMs
+                val deltaMs = if (i == 0) stepMs else time - previousMs
+                val point = state.advance(model, time, deltaMs / 3_600_000.0)
+                previousMs = time
+                Checkpoint(point, state.copy())
+            }
+        }
+
+        fun at(timeMs: Long): EffectPoint {
+            val time = timeMs.coerceIn(startMs, endMs)
+            val index = checkpoints.binarySearchBy(time) { it.point.timestampMs }
+            if (index >= 0) return checkpoints[index].point
+            val before = checkpoints[-index - 2]
+            val hours = (time - before.point.timestampMs) / 3_600_000.0
+            return before.state.copy().advance(model, time, hours)
+        }
+    }
+
+    private data class PreparedDose(val input: DrugInput, val ke: Double, val ka: Double, val doseNorm: Double)
+
+    private class Model(doses: List<DrugInput>, weightKg: Double, eta: RandomEffects) {
+        private val wtScale = if (weightKg > 25.0) (weightKg / 70.0).coerceIn(0.65, 1.55) else 1.0
+        private val clMultGlobal = run {
             val inh = doses.maxOfOrNull { it.cypInhibitionStrength } ?: 0.0
             val ind = doses.maxOfOrNull { it.cypInductionStrength } ?: 0.0
             max(0.25, (1.0 - inh * 0.5) * (1.0 + ind * 0.5))
         }
         val ec50Scale = exp(eta.etaEc50)
-        val lagScale = exp(eta.etaLag)
-        val clScale = exp(eta.etaCl) * clMultGlobal
-        val dtH = stepMinutes / 60.0
-        val steps = ((endMs - startMs) / (stepMinutes * 60_000.0)).toInt().coerceIn(2, 600)
+        private val lagScale = exp(eta.etaLag)
+        private val clScale = exp(eta.etaCl) * clMultGlobal
+        val prepared = doses.map { d ->
+            val ke = (PkModel.LN2 / d.halfLifeHours) * clScale
+            val ka = PkModel.estimateKa(d.tmaxHours * lagScale * 60.0, ke / 60.0) * 60.0
+            val doseNorm = (d.amountMg / (d.referenceDoseMg * wtScale)).coerceIn(0.0, 4.0)
+            PreparedDose(d, ke, ka, doseNorm)
+        }
+    }
 
-        var depFast = 0.0
-        var depSlow = 0.0
-        var depSert = 0.0
-        var cs = 0.0
-        var cFast = 0.0
-        var cogWear = 0.0
-        var autWake = 0.0
-        var centralWake = 0.0
-        var sedState = 0.0
-        val out = ArrayList<EffectPoint>(steps + 1)
-
-        for (i in 0..steps) {
-            val tMs = startMs + (i * stepMinutes * 60_000.0).toLong()
+    private data class ModelState(
+        var depFast: Double = 0.0,
+        var depSlow: Double = 0.0,
+        var depSert: Double = 0.0,
+        var cs: Double = 0.0,
+        var cFast: Double = 0.0,
+        var cogWear: Double = 0.0,
+        var autWake: Double = 0.0,
+        var centralWake: Double = 0.0,
+        var sedState: Double = 0.0,
+    ) {
+        fun advance(model: Model, tMs: Long, dtH: Double): EffectPoint {
             var stimDrive = 0.0
             var empDrive = 0.0
             var psyDrive = 0.0
@@ -215,14 +276,11 @@ object EffectEngine {
             var caffOcc = 0.0
             var melOcc = 0.0
 
-            for (d in doses) {
+            for ((d, ke, ka, doseNorm) in model.prepared) {
                 val ageH = (tMs - d.timestampMs) / 3_600_000.0
                 if (ageH <= 0.0 || ageH > 240.0) continue
-                val ke = (PkModel.LN2 / d.halfLifeHours) * clScale
-                val ka = PkModel.estimateKa(d.tmaxHours * lagScale * 60.0, ke / 60.0) * 60.0
                 val concShape = PkModel.concentration(ageH, ke, ka)
-                val doseNorm = (d.amountMg / (d.referenceDoseMg * wtScale)).coerceIn(0.0, 4.0)
-                val expLevel = doseNorm * concShape / ec50Scale
+                val expLevel = doseNorm * concShape / model.ec50Scale
                 val occ = PkModel.hillOccupancy(expLevel, 0.35, 1.1)
 
                 when (d.category) {
@@ -291,23 +349,20 @@ object EffectEngine {
                 2.2 * sumRespOp * (sumRespGaba + sumRespAlc) + 1.4 * sumRespAlc * sumRespGaba
             val respDanger = 3.0 * respRaw / (respRaw + 0.8)
 
-            out.add(
-                EffectPoint(
-                    timestampMs = tMs,
-                    mood = mood,
-                    focus = focus,
-                    bodyPct = bodyPct,
-                    deltaHr = deltaHr,
-                    deltaSbp = deltaSbp,
-                    respDanger = respDanger,
-                    caffeineA2a = caffOcc,
-                    melatoninOcc = melOcc,
-                    sedation = sedState,
-                    wakefulness = autWake + (0.13 / 0.95) * centralWake * exp(-5.5 * autWake),
-                )
+            return EffectPoint(
+                timestampMs = tMs,
+                mood = mood,
+                focus = focus,
+                bodyPct = bodyPct,
+                deltaHr = deltaHr,
+                deltaSbp = deltaSbp,
+                respDanger = respDanger,
+                caffeineA2a = caffOcc,
+                melatoninOcc = melOcc,
+                sedation = sedState,
+                wakefulness = autWake + (0.13 / 0.95) * centralWake * exp(-5.5 * autWake),
             )
         }
-        return out
     }
 
     /** 27-point quadrature uncertainty bands across (etaCL, etaLag, etaEC50). */
