@@ -8,6 +8,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.flow
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.Session
 import xyz.draumaz.tabletka.domain.TimelineCurveMode
+import xyz.draumaz.tabletka.engine.PhaseWindow
 import xyz.draumaz.tabletka.engine.SessionProjection
 import xyz.draumaz.tabletka.engine.bodyLoadQuantity
 import java.time.ZoneId
@@ -56,11 +58,13 @@ private fun sessionClock(endMs: Long): Long {
 }
 
 @Composable
-private fun rememberSessionPlot(session: Session, chart: SessionChart, nowMs: Long): SessionPlot {
+private fun rememberSessionPlot(
+    session: Session, chart: SessionChart, nowMs: Long, phases: List<PhaseWindow> = emptyList(),
+): SessionPlot {
     val (endMs, curves) = chart
     val zone = ZoneId.systemDefault()
-    val ticks = remember(session, endMs, nowMs, zone) {
-        sessionTicks(session, endMs, nowMs, zone)
+    val ticks = remember(session, endMs, nowMs, zone, phases, chart.showSeconds) {
+        sessionTicks(session, endMs, nowMs, zone, phases, chart.showSeconds)
             .sortedBy { it.kind != TickKind.START && it.kind != TickKind.END }
     }
     val notes = remember(session.notes) { session.notes.map { it.timestampMs } }
@@ -136,22 +140,33 @@ internal fun SessionTimelineChart(
     val (endMs, curves) = chart
     val startMs = session.startDateMs
     val nowMs = sessionClock(endMs)
-    val plot = rememberSessionPlot(session, chart, nowMs)
+    val tracks = remember(curves) {
+        curves.flatMap { curve -> curve.doses.filter { it.phases.isNotEmpty() }.map { PhaseTrack(it, curve.line) } }
+            .sortedByDescending { it.entry.timestampMs }
+    }
+    var chosenId by rememberSaveable(session.id) { mutableStateOf<String?>(null) }
+    val track = tracks.firstOrNull { it.entry.id == chosenId } ?: tracks.firstOrNull()
+    val plot = rememberSessionPlot(session, chart, nowMs, track?.phases.orEmpty())
     val ticks = plot.ticks
     val timeMs = cursor.timeMs
+    val active = track?.at(timeMs ?: nowMs)
     val focused = ticks.firstOrNull { it.timeMs == timeMs && it.kind != TickKind.CLOCK }
-    val priority = remember(ticks, focused) { if (focused == null) ticks else listOf(focused) + (ticks - focused) }
+    val priority = remember(ticks, focused, chart.showSeconds) {
+        val ordered = if (focused == null) ticks else listOf(focused) + (ticks - focused)
+        ordered.distinctBy { Math.floorDiv(it.timeMs, if (chart.showSeconds) 1_000L else 60_000L) }
+    }
     val label = cursor.label
     val readings = if (timeMs == null) emptyList() else curves.mapNotNull { it.readAt(timeMs) }
     val colors = MaterialTheme.colorScheme
     val tap = rememberKeyTap()
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.scrubTimeline(ticks, startMs, endMs, timeMs, onSelect)) {
-            Box(Modifier.fillMaxWidth().height(170.dp).semantics {
+        Column(Modifier.scrubTimeline(ticks, startMs, endMs, timeMs, track, onSelect)) {
+            Box(Modifier.fillMaxWidth().height(TimelineHeight).semantics {
                 contentDescription = "Session timeline"
                 if (label != null) {
                     stateDescription = listOfNotNull(focused?.kind?.description, label).joinToString(" ") +
+                        active?.let { ", ${track.line.label} estimated ${it.phase.label}" }.orEmpty() +
                         readings.joinToString(separator = "") { ", ${it.line.label} ${it.value}" } +
                         cursor.reading?.let {
                             ". Modeled mood ${it.mood}, focus ${it.focus}, body ${it.body}, heart rate shift ${it.hrShift}"
@@ -184,12 +199,20 @@ internal fun SessionTimelineChart(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                // Draw only the moving guide and dots when scrubbing across a static plot.
+                // The guide runs behind the phase icons. At the exact transition the
+                // icon itself marks the reading, so a second dot would cover its glyph.
                 if (timeMs != null) {
                     Canvas(Modifier.matchParentSize()) {
                         val x = chartX(timeMs, startMs, endMs, size.width)
                         drawLine(colors.primary, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                    }
+                }
+                if (track != null) PhaseMarkers(track, startMs, endMs, active, Modifier.matchParentSize())
+                if (timeMs != null) {
+                    Canvas(Modifier.matchParentSize()) {
+                        val x = chartX(timeMs, startMs, endMs, size.width)
                         for (reading in readings) {
+                            if (timeMs == active?.startMs && reading.line === track.line) continue
                             readingDot(x, reading.level, reading.line.color, colors.surfaceContainer)
                         }
                     }
@@ -197,7 +220,15 @@ internal fun SessionTimelineChart(
             }
             TimeLabels(priority, startMs, endMs, focused)
         }
-        SessionReadout(curves, label, readings) { onSelect(null) }
+        if (track != null) {
+            PhaseControls(tracks, track, active, startMs, chart.showSeconds,
+                onChoose = { chosenId = it },
+                onJump = { onSelect(if (timeMs == it) null else it) },
+            )
+        }
+        if (track == null || label != null) {
+            SessionReadout(curves, label, readings) { onSelect(null) }
+        }
     }
 }
 

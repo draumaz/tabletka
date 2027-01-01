@@ -37,6 +37,8 @@ data class JournalState(
     val isDecoyActive: Boolean = false,
     val doses: List<DoseEntry> = emptyList(),
     val sessions: List<Session> = emptyList(),
+    /** Custom or route-specific catalog durations by dose ID, resolved off the UI thread. */
+    val effectProfiles: Map<String, DurationProfile> = emptyMap(),
     val dailyItems: List<DailyDoseItem> = emptyList(),
     val inventoryStates: List<InventoryState> = emptyList(),
     val customSubstances: List<CustomSubstance> = emptyList(),
@@ -101,6 +103,20 @@ class TabletkaRepository(private val context: Context) {
         }
     }
 
+    /** Re-evaluate the card and its session without reloading the database or replacing a newer edit. */
+    suspend fun refreshActiveNow() = withContext(Dispatchers.Default) {
+        val snapshot = _state.value
+        if (snapshot.doses.isEmpty()) return@withContext
+        val summaries = snapshot.summaries.associateBy { it.normName }
+        fun summary(name: String) = summaries[name.trim().lowercase(Locale.ROOT)]
+        val active = BodyLevelsEngine.activeNow(
+            snapshot.doses, System.currentTimeMillis(), snapshot.profile.bodyWeightKg,
+            categoryFor = { summary(it)?.category ?: SubstanceCategory.OTHER },
+            halfLifeMinFor = { summary(it)?.halfLifeMinutes },
+        )
+        if (active != snapshot.activeNow) _state.compareAndSet(snapshot, snapshot.copy(activeNow = active))
+    }
+
     private suspend fun reloadInternal(isDecoyOverride: Boolean = _state.value.isDecoyActive) = withContext(Dispatchers.IO) {
         val allProfiles = profiles.loadProfiles()
         val activeMeta = allProfiles.firstOrNull { it.id == journalDb.profileId }
@@ -147,25 +163,30 @@ class TabletkaRepository(private val context: Context) {
 
         fun catFor(name: String): SubstanceCategory = summaryMap[name.trim().lowercase(Locale.ROOT)]?.category ?: SubstanceCategory.OTHER
         fun hlFor(name: String): Double? = summaryMap[name.trim().lowercase(Locale.ROOT)]?.halfLifeMinutes
-        fun durFor(d: DoseEntry): Double? {
+        val effectProfiles = mutableMapOf<String, DurationProfile>()
+        fun resolveDuration(d: DoseEntry): Double? {
             val s = summaryMap[d.substance.trim().lowercase(Locale.ROOT)] ?: return null
             val custom = customs.firstOrNull { it.name.equals(d.substance, true) }
-            if (custom?.durationProfile != null) return custom.durationProfile.estimatedTotalMinutes
-            if (s.id > 0) {
-                val det = catalog.resolveDetail(s.id)
-                return det?.durationProfile(d.route, userProfile.sourcePriority)?.estimatedTotalMinutes
-                    ?: hlFor(d.substance)?.let { it * 2.5 }
+            custom?.durationProfile?.let {
+                effectProfiles[d.id] = it
+                return it.estimatedTotalMinutes
             }
-            return null
+            if (s.id <= 0) return null
+            val detail = catalog.resolveDetail(s.id)
+            val profile = detail?.durationProfile(d.route, userProfile.sourcePriority)
+            // Clustering accepts a different route as a rough duration. Don't label its phases on this dose.
+            if (profile != null && d.route in detail.durations) effectProfiles[d.id] = profile
+            return profile?.estimatedTotalMinutes ?: s.halfLifeMinutes?.let { it * 2.5 }
         }
 
-        val sessions = SessionClustering.cluster(doses, ::durFor, meta)
+        val minutes = doses.associate { it.id to resolveDuration(it) }
+        val sessions = SessionClustering.cluster(doses, { minutes[it.id] }, meta)
         val nowMs = System.currentTimeMillis()
         val invStates = inv.map { InventoryEngine.replay(it, doses, inv, nowMs) }
             .sortedWith(compareBy<InventoryState>({ it.item.sortOrder }, { it.item.displayTitle }))
         val activeNow = BodyLevelsEngine.activeNow(doses, nowMs, userProfile.bodyWeightKg, ::catFor, ::hlFor)
         val activeEntries = InteractionEngine.activeEntries(doses, nowMs) { e ->
-            val durMin = durFor(e) ?: hlFor(e.substance)?.times(5.0) ?: 1440.0
+            val durMin = minutes[e.id] ?: hlFor(e.substance)?.times(5.0) ?: 1440.0
             (durMin * 60_000.0).toLong()
         }
         val activeInteractions = InteractionEngine.evaluatePairs(
@@ -197,6 +218,7 @@ class TabletkaRepository(private val context: Context) {
             isDecoyActive = isDecoyOverride,
             doses = doses,
             sessions = sessions,
+            effectProfiles = effectProfiles,
             dailyItems = daily.sortedBy { it.sortOrder },
             inventoryStates = invStates,
             customSubstances = customs.sortedBy { it.name },

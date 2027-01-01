@@ -153,11 +153,14 @@ object TimelineCurveEngine {
         toMs: Long,
         steps: Int = 96,
         applyDisplayGamma: Boolean = true,
+        transitions: List<Long> = emptyList(),
     ): List<CurvePoint> {
         if (doses.isEmpty() || toMs <= fromMs || steps < 2) return emptyList()
         // Keep the true onset and crest even when a short curve shares a multi-day axis.
         val times = sortedSetOf<Long>()
         for (i in 0 until steps) times += fromMs + ((toMs - fromMs) * i) / (steps - 1)
+        // Keep phase markers on the evaluated curve even on a long, sparsely sampled axis.
+        transitions.filterTo(times) { it in fromMs..toMs }
         for (dose in doses) {
             if (dose.startMs in fromMs..toMs) times += dose.startMs
             val span = (dose.endMs - dose.startMs).coerceAtLeast(0L)

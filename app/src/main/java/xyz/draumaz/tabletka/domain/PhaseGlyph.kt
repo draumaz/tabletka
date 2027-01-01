@@ -6,7 +6,7 @@ enum class DosePhase(val label: String, val symbol: String) {
     COME_UP("Come-up", "↗"),
     PEAK("Peak", "▲"),
     OFFSET("Offset", "↘"),
-    AFTERGLOW("Afterglow", "◌"),
+    AFTERGLOW("Aftereffects", "◌"),
     ENDED("Ended", "○"),
 }
 

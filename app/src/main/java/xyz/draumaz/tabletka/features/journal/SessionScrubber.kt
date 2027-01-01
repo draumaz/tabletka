@@ -20,11 +20,13 @@ internal fun Modifier.scrubTimeline(
     startMs: Long,
     endMs: Long,
     selectedMs: Long?,
+    track: PhaseTrack?,
     onSelect: (Long?) -> Unit,
 ): Modifier {
     val tap = rememberKeyTap()
     val haptics = LocalHapticFeedback.current
     val latestTicks by rememberUpdatedState(ticks)
+    val latestTrack by rememberUpdatedState(track)
     val selection by rememberUpdatedState(selectedMs)
     val select by rememberUpdatedState(onSelect)
     return pointerInput(startMs, endMs, tap, haptics) {
@@ -32,6 +34,7 @@ internal fun Modifier.scrubTimeline(
             val down = awaitFirstDown()
             val width = size.width.toFloat()
             val markers = latestTicks
+            val phases = latestTrack
             val downMs = sessionTimeAt(down.position.x, width, startMs, endMs)
             val tracker = MilestoneTracker(markers, downMs)
             var dragging = false
@@ -44,13 +47,14 @@ internal fun Modifier.scrubTimeline(
                     if (delta.getDistance() <= viewConfiguration.touchSlop) {
                         if (change.pressed) continue
                         // Taps can target a crowded milestone. A drag always tracks the finger.
-                        val hit = nearestMilestone(markers, startMs, endMs, width, x, 24.dp.toPx())
-                        val same = if (hit != null) hit.timeMs == selection else {
+                        val hit = phases?.hit(change.position, startMs, endMs, width, this@pointerInput)
+                            ?: nearestMilestone(markers, startMs, endMs, width, x, 24.dp.toPx())?.timeMs
+                        val same = if (hit != null) hit == selection else {
                             selection?.let { abs(chartX(it, startMs, endMs, width) - x) < 8.dp.toPx() } == true
                         }
                         change.consume()
                         tap()
-                        select(if (same) null else hit?.timeMs ?: downMs)
+                        select(if (same) null else hit ?: downMs)
                         break
                     }
                     // Give the journal the whole gesture if the first movement is vertical.

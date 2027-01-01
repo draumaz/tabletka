@@ -2,6 +2,7 @@ package xyz.draumaz.tabletka.features.journal
 
 import xyz.draumaz.tabletka.design.chartX
 import xyz.draumaz.tabletka.domain.Session
+import xyz.draumaz.tabletka.engine.PhaseWindow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -13,22 +14,26 @@ import kotlin.math.roundToLong
 /** Priority order for labels that compete for the same space. */
 internal enum class TickKind(val priority: Int, val description: String) {
     START(0, "Session start"), DOSE(1, "Dose"), DOSE_END(1, "Dose end"), NOW(2, "Now"),
-    NOTE(3, "Note"), END(4, "Chart end"), CLOCK(5, "Time"),
+    NOTE(3, "Note"), END(4, "Chart end"), PHASE(5, "Effect phase"), CLOCK(6, "Time"),
 }
 
 internal data class SessionTick(val timeMs: Long, val kind: TickKind, val text: String)
 
 private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
+private val secondsFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-internal fun sessionTimeLabel(timeMs: Long, startMs: Long, zone: ZoneId): String {
+internal fun sessionTimeLabel(timeMs: Long, startMs: Long, zone: ZoneId, showSeconds: Boolean = false): String {
     val time = Instant.ofEpochMilli(timeMs).atZone(zone)
     val firstDay = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
     val days = time.toLocalDate().toEpochDay() - firstDay.toEpochDay()
-    return clockFormat.format(time) + if (days > 0) " +$days" else ""
+    val format = if (showSeconds) secondsFormat else clockFormat
+    return format.format(time) + if (days > 0) " +$days" else ""
 }
 
 internal fun sessionTicks(
     session: Session, endMs: Long, nowMs: Long, zone: ZoneId,
+    phases: List<PhaseWindow> = emptyList(),
+    showSeconds: Boolean = false,
 ): List<SessionTick> {
     val startMs = session.startDateMs
     if (endMs <= startMs) return emptyList()
@@ -36,7 +41,7 @@ internal fun sessionTicks(
     val ticks = mutableListOf<SessionTick>()
     fun mark(ms: Long, kind: TickKind) {
         if (ms !in startMs..endMs) return
-        ticks += SessionTick(ms, kind, sessionTimeLabel(ms, startMs, zone))
+        ticks += SessionTick(ms, kind, sessionTimeLabel(ms, startMs, zone, showSeconds))
     }
 
     mark(startMs, TickKind.START)
@@ -47,6 +52,7 @@ internal fun sessionTicks(
     mark(nowMs, TickKind.NOW)
     for (note in session.notes) mark(note.timestampMs, TickKind.NOTE)
     mark(endMs, TickKind.END)
+    for (phase in phases) mark(phase.startMs, TickKind.PHASE)
 
     // Fill long stretches without logged events with local clock times. Walk real
     // hours so the axis also follows short and long nights at a DST transition.
@@ -64,8 +70,12 @@ internal fun sessionTicks(
             hour = hour.plusHours(1)
         }
     }
+    // A short phase can begin seconds after a dose. Keep both instants for gestures
+    // and accessibility. Only identical instants share a milestone.
+    val minutes = mutableSetOf<Long>()
     return ticks.sortedWith(compareBy<SessionTick> { it.kind.priority }.thenByDescending { it.timeMs })
-        .distinctBy { Math.floorDiv(it.timeMs, 60_000L) }
+        .distinctBy { it.timeMs }
+        .filter { minutes.add(Math.floorDiv(it.timeMs, 60_000L)) || it.kind == TickKind.PHASE }
 }
 
 /** Inverse of chartX. Keep following a drag even when it leaves the plot. */

@@ -1,6 +1,5 @@
 package xyz.draumaz.tabletka.features.journal
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +39,7 @@ internal fun SessionReadout(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Column(
-        Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (time == null) {

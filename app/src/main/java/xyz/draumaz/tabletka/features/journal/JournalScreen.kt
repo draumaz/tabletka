@@ -2,6 +2,7 @@ package xyz.draumaz.tabletka.features.journal
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -60,6 +61,11 @@ fun JournalScreen(
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val hasFilters = filterSubstance != null || filterCategory != null || filterTag != null
+    // Resolve against the full journal. Filtering out the current session must not promote an older one.
+    val activeSession = remember(state.activeNow, state.sessions) {
+        val id = BodyLevelsEngine.activeSessionId(state.activeNow, state.sessions)
+        state.sessions.firstOrNull { it.id == id }
+    }
 
     val filteredDoses = remember(state.doses, filterSubstance, filterCategory, filterTag) {
         if (!hasFilters) state.doses else state.doses.filter { d ->
@@ -191,13 +197,10 @@ fun JournalScreen(
                         }
                     }
                 } else {
-                    val activeSession = remember(state.activeNow, state.sessions) {
-                        val id = BodyLevelsEngine.activeSessionId(state.activeNow, state.sessions)
-                        state.sessions.firstOrNull { it.id == id }
-                    }
                     ActiveNowHeroCard(
                         active = state.activeNow,
                         session = activeSession,
+                        effectProfiles = state.effectProfiles,
                         mode = state.profile.timelineCurveMode,
                         categoryFor = categoryFor,
                         halfLifeFor = halfLifeFor,
@@ -276,6 +279,8 @@ fun JournalScreen(
                     itemsIndexed(filteredSessions, key = { _, s -> s.id }) { idx, session ->
                         SessionRowCard(
                             session = session,
+                            active = session.id == activeSession?.id,
+                            effectProfiles = state.effectProfiles,
                             shape = groupShape(idx, filteredSessions.size),
                             categoryFor = categoryFor,
                             halfLifeFor = halfLifeFor,
@@ -398,6 +403,7 @@ private fun EmptyJournal(mode: JournalViewMode, filtered: Boolean, modifier: Mod
 private fun ActiveNowHeroCard(
     active: List<ActiveSubstanceState>,
     session: Session?,
+    effectProfiles: Map<String, DurationProfile>,
     mode: TimelineCurveMode,
     categoryFor: (String) -> SubstanceCategory,
     halfLifeFor: (String) -> Double?,
@@ -417,7 +423,7 @@ private fun ActiveNowHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Active now", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.active_now), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelLargeEmphasized)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${active.size} modeled",
@@ -429,7 +435,7 @@ private fun ActiveNowHeroCard(
                 }
             }
             if (session != null) {
-                val projection = rememberSessionProjection(session, categoryFor, halfLifeFor)
+                val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
                 ActiveSessionChart(session, projection, mode)
             }
             active.take(4).forEach { st ->
@@ -474,6 +480,8 @@ private fun ActiveNowHeroCard(
 @Composable
 private fun LazyItemScope.SessionRowCard(
     session: Session,
+    active: Boolean,
+    effectProfiles: Map<String, DurationProfile>,
     shape: RoundedCornerShape,
     categoryFor: (String) -> SubstanceCategory,
     halfLifeFor: (String) -> Double?,
@@ -482,12 +490,29 @@ private fun LazyItemScope.SessionRowCard(
     val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
     val uniqueSubs = remember(session.doses) { session.doses.map { it.substance }.distinct() }
     val chart = if (session.isMaintenance) null else {
-        val projection = rememberSessionProjection(session, categoryFor, halfLifeFor)
+        val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
         rememberSessionChart(projection, compact = true)
     }
 
-    Surface(Modifier.animateItem().fillMaxWidth().cardAction(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        Modifier.animateItem().fillMaxWidth().cardAction(onClick = onClick),
+        shape = shape,
+        color = colors.surfaceContainer,
+        border = if (active) BorderStroke(1.5.dp, colors.primary) else null,
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (active) {
+                Row(
+                    Modifier.background(colors.primary, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = colors.onPrimary)
+                    Text(stringResource(R.string.active_now), style = MaterialTheme.typography.labelSmallEmphasized,
+                        color = colors.onPrimary)
+                }
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (session.isMaintenance) {
                     Icon(Icons.Rounded.Medication, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)

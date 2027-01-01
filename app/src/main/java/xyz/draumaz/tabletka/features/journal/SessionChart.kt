@@ -8,15 +8,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import xyz.draumaz.tabletka.design.ChartSeries
+import xyz.draumaz.tabletka.domain.DurationProfile
 import xyz.draumaz.tabletka.domain.Session
 import xyz.draumaz.tabletka.domain.SubstanceCategory
 import xyz.draumaz.tabletka.domain.TimelineCurveMode
 import xyz.draumaz.tabletka.engine.BodyLevelSeries
+import xyz.draumaz.tabletka.engine.DoseProjection
 import xyz.draumaz.tabletka.engine.SessionProjection
 import xyz.draumaz.tabletka.engine.SubstanceColorEngine
 
-internal data class SessionCurve(val line: ChartSeries, val body: BodyLevelSeries? = null)
-internal data class SessionChart(val endMs: Long, val curves: List<SessionCurve>) {
+internal data class SessionCurve(
+    val line: ChartSeries,
+    val body: BodyLevelSeries? = null,
+    val doses: List<DoseProjection> = emptyList(),
+)
+internal data class SessionChart(val endMs: Long, val curves: List<SessionCurve>, val showSeconds: Boolean) {
     val series = curves.map { it.line }
 }
 
@@ -37,8 +43,9 @@ internal fun rememberSessionProjection(
     session: Session,
     categoryFor: (String) -> SubstanceCategory,
     halfLifeFor: (String) -> Double?,
-): SessionProjection = remember(session.id, session.doses, session.startDateMs, session.lastDoseDateMs) {
-    SessionProjection(session, categoryFor, halfLifeFor)
+    effectProfiles: Map<String, DurationProfile>,
+): SessionProjection = remember(session.id, session.doses, session.startDateMs, session.lastDoseDateMs, effectProfiles) {
+    SessionProjection(session, categoryFor, halfLifeFor, effectProfiles)
 }
 
 @Composable
@@ -71,9 +78,9 @@ internal fun rememberSessionChart(
             lines.map { line ->
                 val samples = projection.effectPoints(line, steps = if (compact) 64 else 160, endMs = endMs)
                 val points = samples.map { it.timestampMs to it.value }
-                SessionCurve(ChartSeries(line.name, inks.getValue(line.name), points))
+                SessionCurve(ChartSeries(line.name, inks.getValue(line.name), points), doses = line.doses)
             }
         }
-        SessionChart(endMs, curves)
+        SessionChart(endMs, curves, showSeconds = !onHero && !compact && projection.showSeconds)
     }
 }

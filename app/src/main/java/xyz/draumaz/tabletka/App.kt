@@ -11,7 +11,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.draumaz.tabletka.data.deeplink.DeepLinkCodec
@@ -171,6 +175,18 @@ fun App(
             },
         )
         return
+    }
+
+    if (repository != null && selectedTab == "journal") {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(repository, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    repository.refreshActiveNow()
+                    delay(60_000L - System.currentTimeMillis() % 60_000L)
+                }
+            }
+        }
     }
 
     val allDestinations = mapOf(

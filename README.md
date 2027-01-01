@@ -40,7 +40,12 @@ read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CS
   find the latest entry for each substance. **Sessions** brings nearby entries and notes together.
 - **What’s active now?** The graph in **Active now** previews the session with your latest active
   entry. The dots on the lines mark the current time. The right edge shows the projected end.
-  Tap the graph to open the session.
+  Tap the graph to open the session, or look for the **Active now** badge in **Sessions**.
+- **When does each phase start?** In a session, choose **Effect**. Tap a symbol on the curve
+  or its time below to jump to **Onset**, **Come-up**, **Peak**, **Offset**, or **Aftereffects**
+  when available. These are estimated start times. If you logged several doses, swipe the
+  row of names and times to choose one. The highlighted phase follows your finger as you
+  scrub and returns to the current time when you clear the marker.
 - **How did the estimates change?** Slide a finger across the session chart to see the local time
   and each substance’s estimated level. **Effect** shows a percentage of each curve’s peak.
   Switch to **Amount in body** to see estimated amounts at the same time. Its timeline can

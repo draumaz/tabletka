@@ -1,14 +1,22 @@
 package xyz.draumaz.tabletka.features.journal
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
 import org.junit.Assert.*
 import org.junit.Test
 import xyz.draumaz.tabletka.design.ChartSeries
 import xyz.draumaz.tabletka.design.chartX
 import xyz.draumaz.tabletka.domain.DoseEntry
+import xyz.draumaz.tabletka.domain.DosePhase
+import xyz.draumaz.tabletka.domain.DurationProfile
+import xyz.draumaz.tabletka.domain.DurationRange
 import xyz.draumaz.tabletka.domain.Session
 import xyz.draumaz.tabletka.domain.SessionNote
+import xyz.draumaz.tabletka.domain.SubstanceCategory
 import xyz.draumaz.tabletka.engine.BodyLevelSeries
+import xyz.draumaz.tabletka.engine.PhaseWindow
+import xyz.draumaz.tabletka.engine.SessionProjection
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -140,5 +148,60 @@ class SessionTimeAxisTest {
         assertTrue(hit in visible(listOf(hit) + (ticks - hit)))
         assertEquals(4f, chartX(hit.timeMs, start, end, 320f))
         assertNull(nearestMilestone(ticks, start, end, 320f, 250f, 24f))
+    }
+
+    @Test fun phaseTransitionsRemainReachableWithinTheSameMinuteAndShareCoincidentTicks() {
+        val phases = listOf(
+            PhaseWindow(DosePhase.ONSET, start, start + 15_000),
+            PhaseWindow(DosePhase.COME_UP, start + 15_000, start + 30_000),
+            PhaseWindow(DosePhase.PEAK, start + 30_000, start + 2 * hour),
+            PhaseWindow(DosePhase.OFFSET, start + 2 * hour, start + 5 * hour),
+            PhaseWindow(DosePhase.AFTERGLOW, start + 5 * hour, end),
+        )
+        val ticks = sessionTicks(session, end, end + hour, ZoneOffset.UTC, phases)
+        assertEquals(TickKind.START, ticks.single { it.timeMs == start }.kind)
+        assertEquals(TickKind.NOTE, ticks.single { it.timeMs == start + 2 * hour }.kind)
+        assertEquals(3, ticks.count { it.kind == TickKind.PHASE })
+        for (phase in phases) {
+            val x = chartX(phase.startMs, start, end, 320f)
+            assertEquals(phase.startMs, nearestMilestone(ticks, start, end, 320f, x, 24f)?.timeMs)
+        }
+        val tracker = MilestoneTracker(ticks, start)
+        assertTrue(tracker.moveTo(start + 15_000, 100))
+        assertFalse(tracker.moveTo(start + 17_000, 160))
+        assertTrue(tracker.moveTo(start + 31_000, 220))
+        assertTrue(tracker.moveTo(start + 29_000, 305))
+    }
+
+    @Test fun crowdedPhaseSymbolsKeepTheirHorizontalPositionAndMakeRoomVertically() {
+        for (y in listOf(6f, 77f, 164f)) {
+            val points = List(5) { i -> Offset(1.5f * i, y) }
+            val markers = markerCenters(points, 18f, 170f)
+            assertEquals(points.map { it.x }, markers.map { it.x })
+            assertTrue(markers.all { it.y in 0f..170f })
+            assertTrue(markers.map { it.y }.sorted().zipWithNext().all { (a, b) -> b - a >= 18f })
+        }
+        val spaced = listOf(Offset(0f, 3f), Offset(130f, 4f), Offset(150f, 155f))
+        assertEquals(spaced, markerCenters(spaced, 18f, 170f))
+    }
+
+    @Test fun nearbyIconsCanBeSelectedAtTheSameXAndHaveDistinctTimeLabels() {
+        val entry = session.doses.first()
+        val brief = DurationRange(0.25, 0.25)
+        val profile = DurationProfile(brief, brief, DurationRange(5.0, 5.0), DurationRange(20.0, 20.0))
+        val projection = SessionProjection(session, { SubstanceCategory.STIMULANT }, { 120.0 },
+            mapOf(entry.id to profile))
+        assertTrue(projection.showSeconds)
+        val line = ChartSeries("First", Color.Red, listOf(start to 0.0, end to 0.0))
+        val track = PhaseTrack(projection.series.first().doses.single(), line)
+        val centers = markerCenters(track.anchors(start, end, 320f, 170f, 6f), 18f, 170f)
+        assertEquals(start, track.hit(Offset(0f, centers[0].y), start, end, 320f, Density(1f)))
+        assertEquals(start + 15_000L, track.hit(Offset(0f, centers[1].y), start, end, 320f, Density(1f)))
+        assertNull(track.hit(Offset(10f, 10f), start, end, 320f, Density(1f)))
+        assertEquals(DosePhase.COME_UP, track.at(start + 15_000L)?.phase)
+        assertNull(track.at(track.phases.last().endMs))
+        assertEquals("02:10:15", sessionTimeLabel(start + 15_000L, start, ZoneOffset.UTC, projection.showSeconds))
+        val ticks = sessionTicks(session, end, end + hour, ZoneOffset.UTC, track.phases, projection.showSeconds)
+        assertEquals("02:10:30", ticks.single { it.timeMs == start + 30_000L }.text)
     }
 }

@@ -2,6 +2,7 @@ package xyz.draumaz.tabletka.features.journal
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -73,7 +74,7 @@ fun SessionDetailScreen(
     }
     var confirmCombine by remember(session, previous) { mutableStateOf(false) }
     val startMs = session.startDateMs
-    val projection = rememberSessionProjection(session, categoryFor, halfLifeFor)
+    val projection = rememberSessionProjection(session, categoryFor, halfLifeFor, state.effectProfiles)
     val endMs = projection.amountEndMs
     var mode by rememberSaveable(session.id) {
         mutableStateOf(projection.initialMode(state.profile.timelineCurveMode, System.currentTimeMillis()))
@@ -86,7 +87,9 @@ fun SessionDetailScreen(
         SessionEffects(session, endMs, state.profile.bodyWeightKg, state.customUnits, categoryFor, halfLifeFor)
     }
     val zone = ZoneId.systemDefault()
-    val cursor by remember(effects, zone) { derivedStateOf { effects.cursorAt(selectedMs, zone) } }
+    val cursor by remember(effects, zone, projection.showSeconds) {
+        derivedStateOf { effects.cursorAt(selectedMs, zone, projection.showSeconds) }
+    }
 
     val interactions = remember(session.doses) {
         InteractionEngine.evaluatePairs(
@@ -135,7 +138,8 @@ fun SessionDetailScreen(
                             selectedMs = it
                             if (it == null) extended = false
                         },
-                        modifier = Modifier.padding(16.dp),
+                        // Animate outside the inset so the first/last symbols have room past the plot edges.
+                        modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()).padding(16.dp),
                     )
                 }
             }

@@ -50,8 +50,8 @@ internal class SessionEffects(
         }
     }
 
-    fun cursorAt(timeMs: Long?, zone: ZoneId) = SessionCursor(
-        timeMs, timeMs?.let { sessionTimeLabel(it, startMs, zone) }, readingAt(timeMs),
+    fun cursorAt(timeMs: Long?, zone: ZoneId, showSeconds: Boolean = false) = SessionCursor(
+        timeMs, timeMs?.let { sessionTimeLabel(it, startMs, zone, showSeconds) }, readingAt(timeMs),
     )
 
     private fun readingAt(timeMs: Long?): EffectReading? {
