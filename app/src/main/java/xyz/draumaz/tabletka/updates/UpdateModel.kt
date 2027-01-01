@@ -24,7 +24,7 @@ internal class UpdateModel(application: Application) : AndroidViewModel(applicat
 
     var open by mutableStateOf(false)
         private set
-    var automatic by mutableStateOf(prefs.getBoolean("automatic", false))
+    var automatic by mutableStateOf(prefs.getBoolean("automatic", DEFAULT_AUTOMATIC_CHECKS))
         private set
     var lastChecked by mutableLongStateOf(prefs.getLong("lastChecked", 0))
         private set

@@ -70,6 +70,7 @@ internal fun parseRelease(json: String, installed: String): ReleaseCheck {
     return ReleaseCheck.Available(Release(version, tag, notes, apk))
 }
 
+internal const val DEFAULT_AUTOMATIC_CHECKS = true
 internal const val CHECK_INTERVAL_MS = 6 * 60 * 60_000L
 
 internal fun shouldCheck(enabled: Boolean, lastAttempt: Long, now: Long): Boolean =

@@ -6,8 +6,7 @@ Tabletka is a private dose journal for Android. Keep track of medications, suppl
 substances, see when you last took something and leave a note about how you felt.
 
 Your journal and the built-in reference library work offline. There’s no account to set up.
-Tabletka only connects to GitHub for [app updates](#app-updates). Automatic checks are off by
-default, and your journal stays on your device.
+Tabletka checks GitHub for [app updates](#app-updates) by default. Your journal stays on your device.
 
 <p align="center">
   <img src="docs/images/tabletka.png" width="31%" alt="Tabletka home screen with the Log dose button">
@@ -87,10 +86,10 @@ the graph and journal details on the widget, even while the app is unlocked.
 
 ## App updates
 
-Open **Settings → App updates → Check now** to check the latest stable
-[GitHub release](https://github.com/draumaz/tabletka/releases). Turn on **Automatic checks**
-to check when you open Tabletka, at most once every six hours. Checks send no journal entries
-or profile details to GitHub.
+When you open Tabletka, it checks for the latest stable
+[GitHub release](https://github.com/draumaz/tabletka/releases) at most once every six hours.
+Open **Settings → App updates** to turn off **Automatic checks** or tap **Check now** at any time.
+Checks send no journal entries or profile details to GitHub.
 
 When an update is available, read the release notes and tap **Download**. Tabletka verifies
 the APK and its signing key. If Android asks for permission, tap **Open Android settings**,

@@ -40,6 +40,7 @@ import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.features.journal.FlowRowCompat
 import xyz.draumaz.tabletka.features.tools.ToolFrame
+import xyz.draumaz.tabletka.updates.DEFAULT_AUTOMATIC_CHECKS
 import xyz.draumaz.tabletka.updates.UpdateModel
 
 @Composable
@@ -236,9 +237,9 @@ internal fun PageScope.SettingsPage(
             SpringFilledTonalButton(
                 onClick = {
                     val previous = prefs
-                    val checkedAutomatically = updates?.automatic == true
+                    val checkedAutomatically = updates?.automatic ?: DEFAULT_AUTOMATIC_CHECKS
                     change(Preferences())
-                    updates?.setAutomaticChecks(false)
+                    updates?.setAutomaticChecks(DEFAULT_AUTOMATIC_CHECKS)
                     scope.launch {
                         if (messages.showSnackbar(restored, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                             update(previous)
@@ -246,7 +247,7 @@ internal fun PageScope.SettingsPage(
                         }
                     }
                 },
-                enabled = prefs != Preferences() || updates?.automatic == true,
+                enabled = prefs != Preferences() || (updates != null && updates.automatic != DEFAULT_AUTOMATIC_CHECKS),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             ) {
                 Icon(Icons.Rounded.Restore, null)

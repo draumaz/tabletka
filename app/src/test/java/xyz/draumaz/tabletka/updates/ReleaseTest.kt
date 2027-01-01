@@ -112,9 +112,12 @@ class ReleaseTest {
         assertTrue(output.size() in 1..199_999)
     }
 
-    @Test fun automaticChecksAreOptInAndThrottledEvenAfterFailure() {
+    @Test fun automaticChecksDefaultOnAndCanBeTurnedOff() {
+        assertTrue(shouldCheck(DEFAULT_AUTOMATIC_CHECKS, 0, 5))
         assertFalse(shouldCheck(false, 0, CHECK_INTERVAL_MS * 2))
-        assertTrue(shouldCheck(true, 0, 5))
+    }
+
+    @Test fun automaticChecksAreThrottledEvenAfterFailure() {
         assertFalse(shouldCheck(true, 1, CHECK_INTERVAL_MS))
         assertTrue(shouldCheck(true, 1, CHECK_INTERVAL_MS + 1))
         assertTrue(shouldCheck(true, 101, 100))
