@@ -1,7 +1,6 @@
 package xyz.draumaz.tabletka.features.journal
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -139,18 +138,9 @@ fun SessionDetailScreen(
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Crossfade(series, animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                            label = "timeline model") { curves ->
-                            MultiCurveChart(
-                                series = curves,
-                                startMs = startMs,
-                                endMs = endMs,
-                                nowMs = System.currentTimeMillis(),
-                                noteMarkersMs = session.notes.map { it.timestampMs },
-                                modifier = Modifier.fillMaxWidth().height(170.dp),
-                            )
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SessionTimelineChart(session, series, endMs)
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             series.take(4).forEach { s ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Box(Modifier.size(8.dp).background(s.color, CircleShape))

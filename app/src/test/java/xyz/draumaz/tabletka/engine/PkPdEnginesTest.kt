@@ -2,13 +2,33 @@ package xyz.draumaz.tabletka.engine
 
 import org.junit.Assert.*
 import org.junit.Test
+import xyz.draumaz.tabletka.domain.DoseEntry
 import xyz.draumaz.tabletka.domain.EsterPkProfile
 import xyz.draumaz.tabletka.domain.ReleaseInput
 import xyz.draumaz.tabletka.domain.ReleaseProfile
 import xyz.draumaz.tabletka.domain.RouteOfAdministration
+import xyz.draumaz.tabletka.domain.SubstanceCategory
 import kotlin.math.abs
 
 class PkPdEnginesTest {
+    @Test fun activeCardOpensTheLatestContributingSessionByDoseId() {
+        val now = 1_800_000_000_000L
+        val recent = DoseEntry("active", "Example", 1.0, timestampMs = now - 10 * 60_000L, sessionId = "current")
+        val entries = listOf(
+            recent.copy(id = "prior", substance = "Other", timestampMs = now - 90 * 60_000L, sessionId = "earlier"),
+            recent.copy(id = "unknown", isUnknownDose = true, sessionId = "unmodeled"),
+            recent,
+            recent.copy(id = "future", timestampMs = now + 60_000L, sessionId = "future"),
+        )
+        val sessions = SessionClustering.cluster(entries, { 240.0 })
+        val active = BodyLevelsEngine.activeNow(entries, now, 70.0, { SubstanceCategory.STIMULANT }, { 240.0 })
+        assertEquals(2, active.size)
+        assertEquals("current", BodyLevelsEngine.activeSessionId(active, sessions))
+        assertEquals("current", BodyLevelsEngine.activeSessionId(active.reversed(), sessions))
+        assertNull(BodyLevelsEngine.activeSessionId(emptyList(), sessions))
+        assertNull(BodyLevelsEngine.activeSessionId(active, emptyList()))
+    }
+
     @Test fun batemanLhopitalAndEstimateKaRoundTrip() {
         val ke = PkModel.eliminationRate(300.0)
         // L'Hôpital limit at ka == ke

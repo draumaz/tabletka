@@ -38,6 +38,9 @@ read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CS
 
 - **When did I last take it?** Open **Timeline** to see individual entries or **Grouped** to
   find the latest entry for each substance. **Sessions** brings nearby entries and notes together.
+- **What’s active now?** Tap **Active now** to open the session containing the latest active dose.
+  The chart shows local times for doses and notes. Tap a marker to read its time if the labels
+  are close together. A **+1** means the next day.
 - **Do two sessions belong together?** Open the newer one and tap **Combine with previous
   session**. The option appears when the two sessions span less than 24 hours.
 - **Logged something twice?** Long-press a dose in a session, then tap any others you want to

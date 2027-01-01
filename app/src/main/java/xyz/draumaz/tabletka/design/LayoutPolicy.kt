@@ -3,6 +3,12 @@ package xyz.draumaz.tabletka.design
 import java.util.UUID
 import kotlin.math.roundToInt
 
+/** The plot, its event markers and the time labels share a left-to-right scale. */
+internal fun chartX(timeMs: Long, startMs: Long, endMs: Long, widthPx: Float): Float {
+    val span = (endMs - startMs).coerceAtLeast(1L)
+    return ((timeMs - startMs).toDouble() / span).coerceIn(0.0, 1.0).toFloat() * widthPx
+}
+
 // Units are dp, relative to the safe content area. First is measured from layout start.
 internal data class Fold(val from: Float, val to: Float, val horizontal: Boolean)
 internal data class Split(val first: Float, val gap: Float, val stacked: Boolean)

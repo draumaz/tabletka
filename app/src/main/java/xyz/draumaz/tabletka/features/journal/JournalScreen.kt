@@ -191,9 +191,13 @@ fun JournalScreen(
                         }
                     }
                 } else {
+                    val activeSessionId = remember(state.activeNow, state.sessions) {
+                        BodyLevelsEngine.activeSessionId(state.activeNow, state.sessions)
+                    }
                     ActiveNowHeroCard(
                         active = state.activeNow,
                         categoryFor = categoryFor,
+                        onOpenSession = activeSessionId?.let { id -> { onOpenSession(id) } },
                         onLogDose = { onOpenQuickLog(null) },
                     )
                 }
@@ -390,11 +394,12 @@ private fun EmptyJournal(mode: JournalViewMode, filtered: Boolean, modifier: Mod
 private fun ActiveNowHeroCard(
     active: List<ActiveSubstanceState>,
     categoryFor: (String) -> SubstanceCategory,
+    onOpenSession: (() -> Unit)?,
     onLogDose: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().cardAction(enabled = onOpenSession != null) { onOpenSession?.invoke() },
         shape = RoundedCornerShape(40.dp),
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
@@ -406,6 +411,9 @@ private fun ActiveNowHeroCard(
                     "${active.size} modeled",
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 )
+                if (onOpenSession != null) {
+                    Icon(Icons.Rounded.ChevronRight, "Open current session", Modifier.padding(start = 6.dp).size(20.dp))
+                }
             }
             active.take(4).forEach { st ->
                 val dot = Color(SubstanceColorEngine.argbFor(st.substance, categoryFor(st.substance)))

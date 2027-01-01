@@ -53,6 +53,7 @@ fun MultiCurveChart(
     nowMs: Long? = null,
     noteMarkersMs: List<Long> = emptyList(),
     showFill: Boolean = true,
+    doseMarkers: List<Pair<Long, Color>> = emptyList(),
 ) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     val nowColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
@@ -62,7 +63,7 @@ fun MultiCurveChart(
         val h = size.height
         val padY = 6.dp.toPx()
         val usableH = (h - padY * 2).coerceAtLeast(1f)
-        val span = (endMs - startMs).coerceAtLeast(1L).toFloat()
+        fun xAt(timeMs: Long) = chartX(timeMs, startMs, endMs, w)
 
         // Horizontal guide lines
         for (frac in listOf(0.25f, 0.5f, 0.75f)) {
@@ -77,7 +78,7 @@ fun MultiCurveChart(
             var firstX = 0f
             var lastX = 0f
             s.points.forEachIndexed { i, (ts, v) ->
-                val x = (((ts - startMs).toFloat() / span) * w).coerceIn(0f, w)
+                val x = xAt(ts)
                 val y = padY + usableH * (1f - v.toFloat().coerceIn(0f, 1f))
                 if (i == 0) {
                     firstX = x
@@ -103,16 +104,22 @@ fun MultiCurveChart(
                 s.color,
                 style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
-            // Tiny anchor dot at first sample
-            if (firstX >= 0f) {
+            // Session curves share a sampling start even when the doses were hours apart.
+            if (doseMarkers.isEmpty()) {
                 drawCircle(s.color, radius = 3.dp.toPx(), center = Offset(firstX, padY + usableH * (1f - s.points.first().second.toFloat().coerceIn(0f, 1f))))
+            }
+        }
+
+        for ((time, color) in doseMarkers) {
+            if (time in startMs..endMs) {
+                drawCircle(color, radius = 3.dp.toPx(), center = Offset(xAt(time), h - padY))
             }
         }
 
         // Note markers
         for (nm in noteMarkersMs) {
             if (nm in startMs..endMs) {
-                val nx = ((nm - startMs).toFloat() / span) * w
+                val nx = xAt(nm)
                 drawLine(noteColor.copy(alpha = 0.6f), Offset(nx, padY), Offset(nx, h - padY), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
                 drawCircle(noteColor, radius = 3.5.dp.toPx(), center = Offset(nx, padY + 4.dp.toPx()))
             }
@@ -120,7 +127,7 @@ fun MultiCurveChart(
 
         // Now vertical line
         if (nowMs != null && nowMs in startMs..endMs) {
-            val nx = ((nowMs - startMs).toFloat() / span) * w
+            val nx = xAt(nowMs)
             drawLine(nowColor, Offset(nx, 0f), Offset(nx, h), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
         }
     }

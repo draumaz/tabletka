@@ -151,6 +151,7 @@ Use a snackbar for a reversible operation. The host is already above the pill. P
 11. In **Interaction checker**, select a match outside the default list, then toggle a second chip. The keyboard should close, the first choice should remain removable and the results should expand below the chips. In **Adherence calendar**, tap a few dates in succession, then change months. Check the outline and detail card agree and that outgoing buttons ignore taps.
 12. In a disposable journal, create two sessions less than 24 hours apart. Give each a summary. Open the newer one, cancel **Combine with previous session**, then confirm it. Restart and check that all entries, both texts and the original times remain. Repeat with a span of exactly 24 hours and check that Combine is absent.
 13. Long-press a dose, toggle another and cancel the delete confirmation. Back should clear selection and leave the session open. Delete the earliest dose and a middle dose, then delete one from its entry page. Check that both paths keep you in the session while doses remain. Delete the rest with **Select all doses** and confirm the return to the journal.
+14. With a session active, tap **Active now** and switch between **Effect** and **Amount in body**. The clock labels should stay aligned. Check a pair of close doses and an overnight note, tap each marker to reveal its time, then swipe vertically over the graph. Back should restore the journal view. **Log dose** inside the card should still open Quick Log.
 
 ## State and ownership
 
