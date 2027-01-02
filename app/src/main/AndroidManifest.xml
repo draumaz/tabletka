@@ -6,10 +6,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <permission
-        android:name="${applicationId}.permission.LOG_CAFFEINE"
-        android:protectionLevel="signature" />
-
     <application
         android:name=".TabletkaApplication"
         android:allowBackup="false"
@@ -45,11 +41,13 @@
             </intent-filter>
         </activity>
 
+        <!-- CaffeineProvider verifies the Binder caller and signing identity on every call.
+             A manifest permission can lose its grant when both apps update together. -->
         <provider
             android:name=".data.store.CaffeineProvider"
             android:authorities="${applicationId}.caffeine"
-            android:permission="${applicationId}.permission.LOG_CAFFEINE"
-            android:exported="true" />
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

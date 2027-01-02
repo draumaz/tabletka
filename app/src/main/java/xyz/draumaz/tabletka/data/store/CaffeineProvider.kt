@@ -3,9 +3,12 @@ package xyz.draumaz.tabletka.data.store
 import android.app.NotificationManager
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.Binder
 import android.os.Bundle
+import android.os.Process
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.draumaz.tabletka.BuildConfig
@@ -18,11 +21,15 @@ class CaffeineProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val app = context?.applicationContext as? TabletkaApplication ?: return null
-        // ContentProvider.call has no inherent read/write distinction. Enforce the signature
-        // permission here too, then restrict it to the matching, framework-verified package.
-        app.enforceCallingPermission("${app.packageName}.permission.LOG_CAFFEINE", null)
-        val caller = if (BuildConfig.DEBUG) "xyz.draumaz.sustenance.debug" else "xyz.draumaz.sustenance"
-        if (callingPackage != caller || method != "logCaffeineV1" || extras == null) return null
+        // Check on the incoming Binder thread before reading the payload or starting work.
+        // getCallingPackage() verifies the package belongs to the calling UID. Comparing
+        // its signer directly avoids relying on an install-time permission grant.
+        val expected = if (BuildConfig.DEBUG) "xyz.draumaz.sustenance.debug" else "xyz.draumaz.sustenance"
+        if (callingPackage != expected || Binder.getCallingUserHandle() != Process.myUserHandle() ||
+            app.packageManager.checkSignatures(Binder.getCallingUid(), Process.myUid()) != PackageManager.SIGNATURE_MATCH
+        ) throw SecurityException("Unauthorized caffeine caller")
+
+        if (method != "logCaffeineV1" || extras == null) return null
         val entry = caffeineDose(
             arg.orEmpty(), extras.getString("food").orEmpty(), extras.getDouble("mg"),
             extras.getLong("timeMs"), extras.getBoolean("estimated"),

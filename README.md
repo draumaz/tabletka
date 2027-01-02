@@ -89,7 +89,10 @@ in Sustenance. Allow Android notifications for Tabletka to see a brief confirmat
 Tabletka respects the notification master switch, privacy preferences and app lock.
 
 The connection works locally between matching debug or release builds signed with the
-same certificate. Each food log has its own ID, so repeat delivery leaves the dose intact.
+same certificate. Tabletka verifies the calling app and its signature on every request.
+The apps can update together or in either order. Updating Tabletka alone also fixes
+the connection for an existing Sustenance installation. Each food log has its own ID,
+so repeat delivery leaves the dose intact.
 
 ## Active now widget
 
