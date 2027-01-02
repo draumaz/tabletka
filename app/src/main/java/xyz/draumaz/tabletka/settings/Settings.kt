@@ -1,6 +1,9 @@
 package xyz.draumaz.tabletka.settings
 
+import android.app.NotificationManager
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -373,7 +376,15 @@ internal fun PageScope.SettingsPage(
 
     if (notifOpen && journalState != null && onUpdateNotifications != null) {
         val n = journalState.notificationPrefs
+        val context = LocalContext.current
         DetailSheet("Notifications", { notifOpen = false }) {
+            if (context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == false) {
+                TextButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    notifOpen = false
+                }) { Text(stringResource(R.string.allow_notifications)) }
+            }
             Group(
                 { SwitchRow("Enable notifications", "Master switch for all alerts", Icons.Rounded.Notifications, n.masterEnabled, Tone.Primary) { onUpdateNotifications(n.copy(masterEnabled = it)) } },
                 { SwitchRow("Medication reminders", "Daily routine alerts", Icons.Rounded.Medication, n.routineEnabled, Tone.Secondary) { onUpdateNotifications(n.copy(routineEnabled = it)) } },

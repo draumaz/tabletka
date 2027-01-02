@@ -174,6 +174,13 @@ class JournalDatabase(context: Context, val profileId: String) :
     }
 
     fun upsertDose(d: DoseEntry) {
+        writeDose(d, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    // Redelivery must never overwrite a dose the user has edited.
+    fun insertNewDose(d: DoseEntry): Boolean = writeDose(d, SQLiteDatabase.CONFLICT_IGNORE)
+
+    private fun writeDose(d: DoseEntry, conflict: Int): Boolean {
         val cv = ContentValues().apply {
             put("id", d.id)
             put("substance", d.substance)
@@ -205,7 +212,7 @@ class JournalDatabase(context: Context, val profileId: String) :
             put("drink_name", d.drinkName)
             put("injection_site", d.injectionSite)
         }
-        writableDatabase.insertWithOnConflict("doses", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        return writableDatabase.insertWithOnConflict("doses", null, cv, conflict) != -1L
     }
 
     fun deleteDose(id: String) {

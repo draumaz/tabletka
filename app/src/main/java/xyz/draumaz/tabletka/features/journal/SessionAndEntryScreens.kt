@@ -438,6 +438,10 @@ fun EntryDetailScreen(
                     Text(entry.displayTitle, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized)
                     SpringTextButton({ onOpenSubstance(entry.substance) }) { Text("Info") }
                 }
+                if (entry.isSustenanceCaffeine && !entry.productName.isNullOrBlank()) {
+                    Text(entry.productName, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             item {
                 EntryTimeButton(EntryTime.Exact(timestampMs)) { timestampMs = it.timestampMs }

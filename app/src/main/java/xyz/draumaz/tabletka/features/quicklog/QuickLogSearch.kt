@@ -75,7 +75,7 @@ internal fun LazyListScope.recentRows(recent: List<DoseEntry>, nowMs: Long, onPi
         val time = formatRelativeTime(dose.timestampMs, nowMs)
         MatchRow(
             name = quickLogTitle(
-                dose.substance, dose.displayNameSnapshot, dose.productName, dose.isomer, dose.releaseForm, dose.saltForm,
+                dose.substance, dose.displayNameSnapshot, dose.doseProduct, dose.isomer, dose.releaseForm, dose.saltForm,
             ),
             detail = "${dose.recentAmount()} · ${dose.route.displayName} · $time",
             index = index, count = recent.size, combination = false, enabled = true,

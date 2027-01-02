@@ -68,4 +68,11 @@
     <string name="licenses">Credits and licenses</string>
     <string name="credits">Google Sans Flex · Google Sans Project Authors\nFloating navigation and glass · Kestrel\nPharmacology data · PsychonautWiki (CC BY-SA 4.0), TripSit, openFDA / FDA GSRS, NCBI PubChem, Wikidata (CC0), Ashton Manual (2002), CDC 2022 MME</string>
     <string name="medical_disclaimer">Not medical advice. Pharmacokinetic, tolerance, and interaction models are population estimates for personal record-keeping and reference.</string>
+    <string name="caffeine_channel">Caffeine from Sustenance</string>
+    <string name="caffeine_logged">Caffeine logged</string>
+    <string name="dose_saved">Dose saved</string>
+    <string name="sustenance_saved">Dose logged from Sustenance</string>
+    <string name="caffeine_amount">Sustenance sent %1$s mg of caffeine from %2$s.</string>
+    <string name="caffeine_estimate">Sustenance estimated %1$s mg of caffeine from %2$s.</string>
+    <string name="allow_notifications">Allow Android notifications</string>
 </resources>

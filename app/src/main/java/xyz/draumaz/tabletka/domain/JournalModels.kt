@@ -40,7 +40,8 @@ data class DoseEntry(
 ) {
     val effectiveAmount: Double get() = if (isUnknownDose) 0.0 else amount.coerceAtLeast(0.0)
     val effectiveEndMs: Long get() = maxOf(timestampMs, endTimeMs ?: timestampMs)
-    val displayTitle: String get() = productName?.takeIf { it.isNotBlank() }
+    internal val doseProduct: String? get() = productName.takeUnless { isSustenanceCaffeine }
+    val displayTitle: String get() = doseProduct?.takeIf { it.isNotBlank() }
         ?: displayNameSnapshot?.takeIf { it.isNotBlank() }
         ?: substance
     val identityKey: String get() = Psid.identityKey(substanceUid, substance, isomer, releaseForm, saltForm)

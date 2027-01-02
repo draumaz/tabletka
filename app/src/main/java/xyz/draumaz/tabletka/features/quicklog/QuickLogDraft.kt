@@ -9,7 +9,7 @@ internal fun recentDoses(newestFirst: List<DoseEntry>, nowMs: Long): List<DoseEn
     newestFirst.asSequence()
         .filter { it.timestampMs <= nowMs && it.substance.isNotBlank() }
         .filter { it.isUnknownDose || (it.amount.isFinite() && it.amount >= 0.0) }
-        .distinctBy { it.identityKey to it.productName.orEmpty().trim().lowercase() }
+        .distinctBy { it.identityKey to it.doseProduct.orEmpty().trim().lowercase() }
         .take(5)
         .toList()
 
@@ -45,7 +45,7 @@ internal fun DoseEntry.asNewDraft() = StagedDose(
     route = route,
     isApproximate = isEstimate,
     isUnknown = isUnknownDose,
-    productName = productName,
+    productName = doseProduct,
     releaseForm = releaseForm,
     saltForm = saltForm,
     isomer = isomer,

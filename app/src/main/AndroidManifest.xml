@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <permission
+        android:name="${applicationId}.permission.LOG_CAFFEINE"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".TabletkaApplication"
         android:allowBackup="false"
@@ -40,6 +44,12 @@
                 <data android:scheme="piru" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name=".data.store.CaffeineProvider"
+            android:authorities="${applicationId}.caffeine"
+            android:permission="${applicationId}.permission.LOG_CAFFEINE"
+            android:exported="true" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

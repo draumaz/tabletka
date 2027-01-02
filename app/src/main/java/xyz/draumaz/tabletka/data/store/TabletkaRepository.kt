@@ -305,6 +305,23 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     // --- Dose & Session CRUD ---
+    /** Called on a provider thread. Serialize with profile changes and acknowledge only a committed dose. */
+    internal suspend fun importCaffeine(entry: DoseEntry): Boolean {
+        state.first { it.catalogReady }
+        return sessionEdits.withLock {
+            val current = state.value
+            if (current.isDecoyActive || current.activeProfile.isDecoy ||
+                current.activeProfile.id != journalDb.profileId) return@withLock false
+            if (!journalDb.insertNewDose(entry)) return@withLock false
+            scope.launch {
+                sessionEdits.withLock { reloadInternal() }
+            }
+            val prefs = current.notificationPrefs
+            reminders.notifyCaffeine(entry, if (profiles.isLockEnabled) prefs.copy(hideDetails = true) else prefs)
+            true
+        }
+    }
+
     fun logDoses(entries: List<DoseEntry>) {
         if (entries.isEmpty()) return
         scope.launch {

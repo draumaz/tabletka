@@ -1,0 +1,89 @@
+<resources>
+    <string name="app_name">Tabletka</string>
+    <string name="tools">Инструменты</string>
+    <string name="insights">Аналитика</string>
+    <string name="library">Справочник</string>
+    <string name="settings">Настройки</string>
+    <string name="search">Поиск</string>
+    <string name="log_dose">Записать дозу</string>
+    <string name="active_now">Сейчас действуют</string>
+    <string name="amount_only">Только количество</string>
+    <string name="widget_description">Текущий сеанс, предполагаемые фазы и дозы. Нажмите, чтобы открыть Tabletka или записать дозу.</string>
+    <string name="widget_open">Открыть Tabletka</string>
+    <string name="widget_private">Откройте Tabletka, чтобы посмотреть журнал</string>
+    <string name="widget_empty">Нет активных расчётов</string>
+    <string name="widget_refresh">Обновить расчёты</string>
+    <string name="widget_updated">Обновлено в %1$s. Нажмите, чтобы обновить.</string>
+    <string name="widget_estimates">Приблизительные данные · Не медицинская рекомендация</string>
+    <string name="widget_preview_row">Кофеин · Пик</string>
+    <string name="estimated_phases">Расчётное начало фаз</string>
+    <string name="palette">Палитра</string>
+    <string name="lilac">Сиреневая</string>
+    <string name="mint">Мятная</string>
+    <string name="peach">Персиковая</string>
+    <string name="wallpaper">По обоям</string>
+    <string name="appearance">Оформление</string>
+    <string name="system">Системное</string>
+    <string name="light">Светлое</string>
+    <string name="dark">Тёмное</string>
+    <string name="feedback">Отклик</string>
+    <string name="motion">Фоновая анимация</string>
+    <string name="motion_hint">Вращать декоративные фигуры, когда экран неподвижен.</string>
+    <string name="haptics">Виброотклик</string>
+    <string name="haptics_hint">Короткая вибрация при нажатиях, переключении вкладок и переходе между отметками сеанса.</string>
+    <string name="reset">Восстановить настройки по умолчанию</string>
+    <string name="restored">Настройки по умолчанию восстановлены</string>
+    <string name="undo">Отменить</string>
+    <string name="version">Версия %1$s</string>
+    <string name="footer_by">от</string>
+    <string name="footer_source">Исходный код на GitHub</string>
+    <string name="footer_support">Поддержать на Ko-fi</string>
+    <string name="link_failed">Нет браузера для открытия ссылки.</string>
+    <string name="close">Закрыть</string>
+    <string name="licenses">Авторы и лицензии</string>
+    <string name="credits">Google Sans Flex · Авторы проекта Google Sans\nПлавающая навигация и стекло · Kestrel\nФармакологические данные · PsychonautWiki (CC BY-SA 4.0), TripSit, openFDA / FDA GSRS, NCBI PubChem, Wikidata (CC0), Ashton Manual (2002), CDC 2022 MME</string>
+    <string name="medical_disclaimer">Не медицинская рекомендация. Модели фармакокинетики, толерантности и взаимодействий основаны на популяционных оценках и предназначены для личного учёта и справки.</string>
+    <plurals name="widget_more">
+        <item quantity="one">Ещё %1$d</item>
+        <item quantity="few">Ещё %1$d</item>
+        <item quantity="many">Ещё %1$d</item>
+        <item quantity="other">Ещё %1$d</item>
+    </plurals>
+    <plurals name="entries_on_device">
+        <item quantity="one">%1$d запись на устройстве</item>
+        <item quantity="few">%1$d записи на устройстве</item>
+        <item quantity="many">%1$d записей на устройстве</item>
+        <item quantity="other">%1$d записи на устройстве</item>
+    </plurals>
+    <plurals name="dose_count">
+        <item quantity="one">%1$d доза</item>
+        <item quantity="few">%1$d дозы</item>
+        <item quantity="many">%1$d доз</item>
+        <item quantity="other">%1$d дозы</item>
+    </plurals>
+    <plurals name="session_count">
+        <item quantity="one">%1$d сеанс</item>
+        <item quantity="few">%1$d сеанса</item>
+        <item quantity="many">%1$d сеансов</item>
+        <item quantity="other">%1$d сеанса</item>
+    </plurals>
+    <plurals name="med_count">
+        <item quantity="one">%1$d препарат</item>
+        <item quantity="few">%1$d препарата</item>
+        <item quantity="many">%1$d препаратов</item>
+        <item quantity="other">%1$d препарата</item>
+    </plurals>
+    <plurals name="supply_count">
+        <item quantity="one">%1$d запас</item>
+        <item quantity="few">%1$d запаса</item>
+        <item quantity="many">%1$d запасов</item>
+        <item quantity="other">%1$d запаса</item>
+    </plurals>
+    <string name="caffeine_channel">Кофеин из Sustenance</string>
+    <string name="caffeine_logged">Кофеин записан</string>
+    <string name="dose_saved">Доза сохранена</string>
+    <string name="sustenance_saved">Доза записана из Sustenance</string>
+    <string name="caffeine_amount">Sustenance передал данные о кофеине — %1$s мг (%2$s).</string>
+    <string name="caffeine_estimate">По оценке Sustenance, в порции «%2$s» около %1$s мг кофеина.</string>
+    <string name="allow_notifications">Разрешить уведомления Android</string>
+</resources>

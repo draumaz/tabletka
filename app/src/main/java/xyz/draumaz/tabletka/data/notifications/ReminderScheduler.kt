@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import xyz.draumaz.tabletka.MainActivity
 import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.domain.DailyDoseItem
+import xyz.draumaz.tabletka.domain.DoseEntry
 import xyz.draumaz.tabletka.domain.NotificationPrefs
 import xyz.draumaz.tabletka.domain.doseFormatted
 import xyz.draumaz.tabletka.updates.UpdateInstaller
@@ -31,6 +32,7 @@ class ReminderScheduler(private val context: Context) {
 
     private fun ensureChannels() {
         val channels = listOf(
+            NotificationChannel(CH_CAFFEINE, context.getString(R.string.caffeine_channel), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CH_MEDS, "Medication reminders", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(CH_CHECKIN, "Session check-ins", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CH_INVENTORY, "Low stock alerts", NotificationManager.IMPORTANCE_DEFAULT),
@@ -80,6 +82,21 @@ class ReminderScheduler(private val context: Context) {
         postNow("inv_$name".hashCode(), CH_INVENTORY, title, body)
     }
 
+    fun notifyCaffeine(entry: DoseEntry, prefs: NotificationPrefs) {
+        if (!prefs.masterEnabled || !nm.areNotificationsEnabled()) return
+        val redact = prefs.hideDetails || prefs.hideReminderNames
+        val title = context.getString(if (redact) R.string.app_name else R.string.caffeine_logged)
+        val body = when {
+            prefs.hideDetails -> context.getString(R.string.dose_saved)
+            prefs.hideReminderNames -> context.getString(R.string.sustenance_saved)
+            else -> context.getString(
+                if (entry.isApproximate) R.string.caffeine_estimate else R.string.caffeine_amount,
+                entry.amount.doseFormatted(), entry.productName,
+            )
+        }
+        postNow(entry.id.hashCode(), CH_CAFFEINE, title, body)
+    }
+
     private fun scheduleOnce(reqCode: Int, channel: String, title: String, body: String, triggerMs: Long) {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra("id", reqCode)
@@ -115,6 +132,13 @@ class ReminderScheduler(private val context: Context) {
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(contentPi)
+            .apply {
+                if (channel == CH_CAFFEINE) {
+                    setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    setTimeoutAfter(30_000)
+                    setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                }
+            }
             .setAutoCancel(true)
             .build()
         try {
@@ -134,6 +158,7 @@ class ReminderScheduler(private val context: Context) {
     }
 
     companion object {
+        const val CH_CAFFEINE = "tabletka_caffeine"
         const val CH_MEDS = "tabletka_meds"
         const val CH_CHECKIN = "tabletka_checkins"
         const val CH_INVENTORY = "tabletka_inventory"

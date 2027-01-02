@@ -77,6 +77,20 @@ read Tabletka and Piru backups, PsychonautWiki Journal, DrugsPRO, psylogs and CS
 - **What changed over time?** Look through **Insights** for patterns, notes and estimated
   timelines. **Clinical reports** lets you export a PDF, Markdown file or CSV.
 
+## Caffeine from Sustenance
+
+With both apps installed, save a caffeinated food in Sustenance and choose **Log caffeine**.
+Tabletka records an oral dose under **Caffeine** in the active journal at the meal time.
+The entry details show the food name and a Sustenance tag. Estimates remain marked as approximate. Imports skip
+inventory and are disabled in a decoy journal.
+
+For hands-free logging, enable **Settings → Logging → Always log caffeine in Tabletka**
+in Sustenance. Allow Android notifications for Tabletka to see a brief confirmation.
+Tabletka respects the notification master switch, privacy preferences and app lock.
+
+The connection works locally between matching debug or release builds signed with the
+same certificate. Each food log has its own ID, so repeat delivery leaves the dose intact.
+
 ## Active now widget
 
 Long-press an empty spot on your home screen, open **Widgets** and choose **Tabletka → Active now**.
