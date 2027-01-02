@@ -17,8 +17,12 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.inputText
+import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.R
@@ -119,7 +123,16 @@ private fun SyncSheet(manager: SyncManager, status: SyncStatus, dismiss: () -> U
                 singleLine = true,
             )
             OutlinedSecureTextField(
-                token, Modifier.fillMaxWidth(), enabled = !status.busy,
+                token,
+                Modifier.fillMaxWidth().semantics {
+                    // The visual mask alone leaves the token in the accessibility tree.
+                    // Keep edit and paste actions and report only the character count.
+                    val masked = AnnotatedString("•".repeat(token.text.length))
+                    isSensitiveData = true
+                    inputText = masked
+                    editableText = masked
+                },
+                enabled = !status.busy,
                 label = { Text(stringResource(R.string.sync_secret)) },
                 textObfuscationMode = TextObfuscationMode.Hidden,
             )
