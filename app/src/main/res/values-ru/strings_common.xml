@@ -1,0 +1,25 @@
+<resources>
+    <string name="enter_passcode">Введите код доступа</string>
+    <string name="pin_incorrect">Неверный код. Попробуйте ещё раз.</string>
+    <string name="delete">Удалить</string>
+    <string name="welcome_title">Добро пожаловать в Tabletka</string>
+    <string name="welcome_intro">Ведите журнал приёмов, ищите информацию о веществах и смотрите графики. Записи остаются на устройстве, пока вы не включите синхронизацию или не отправите файл экспорта.</string>
+    <string name="catalog_view">Вид каталога</string>
+    <string name="catalog_medical_hint">Сначала показываются зарегистрированные лекарства и добавки.</string>
+    <string name="catalog_full_hint">Полный фармакологический справочник, более 1 200 веществ.</string>
+    <string name="detail_level">Подробность</string>
+    <string name="start_journaling">Начать вести журнал</string>
+    <string name="import_existing">Импортировать журнал</string>
+    <string name="item_search_hint">Название, марка или синоним</string>
+    <string name="clear">Очистить</string>
+    <string name="time_exact">Точная дата и время</string>
+    <string name="time_entry">Время приёма</string>
+    <string name="time_clock">Выбрать на часах</string>
+    <string name="time_type">Ввести время</string>
+    <string name="time_change_date">Изменить дату</string>
+    <string name="time_skipped">Из-за перевода часов в этот день такого времени нет. Выберите другую минуту.</string>
+    <string name="time_repeated">Это время повторяется дважды. Выберите смещение относительно UTC.</string>
+    <string name="time_set">Задать время</string>
+    <string name="date_set">Задать дату</string>
+    <string name="cancel">Отмена</string>
+</resources>

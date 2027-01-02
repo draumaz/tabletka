@@ -21,6 +21,8 @@ internal class SessionEffects(
     customUnits: List<CustomUnitPreset>,
     categoryFor: (String) -> SubstanceCategory,
     halfLifeFor: (String) -> Double?,
+    private val word: (String) -> String = { it },
+    private val bpmText: (String) -> String = { "$it bpm" },
 ) {
     private val startMs = session.startDateMs
     val excludedCount: Int
@@ -42,8 +44,8 @@ internal class SessionEffects(
         // The four session extremes can occur at different times.
         peaks = timeline?.samples?.let { points ->
             EffectReading(
-                points.maxBy { abs(it.mood) }.moodWord,
-                points.maxBy { abs(it.focus) }.focusWord,
+                word(points.maxBy { abs(it.mood) }.moodWord),
+                word(points.maxBy { abs(it.focus) }.focusWord),
                 points.maxBy { it.bodyPct }.bodyLabel(),
                 points.maxBy { it.deltaHr }.hrLabel(),
             )
@@ -57,13 +59,13 @@ internal class SessionEffects(
     private fun readingAt(timeMs: Long?): EffectReading? {
         if (timeMs == null) return peaks
         val point = timeline?.at(timeMs) ?: return null
-        return EffectReading(point.moodWord, point.focusWord, point.bodyLabel(), point.hrLabel())
+        return EffectReading(word(point.moodWord), word(point.focusWord), point.bodyLabel(), point.hrLabel())
     }
 
-    private fun EffectPoint.bodyLabel() = "$bodyWord (${bodyPct.toInt()}%)"
+    private fun EffectPoint.bodyLabel() = "${word(bodyWord)} (${bodyPct.toInt()}%)"
 
     private fun EffectPoint.hrLabel(): String {
         val bpm = deltaHr.roundToInt()
-        return if (bpm > 0) "+$bpm bpm" else "$bpm bpm"
+        return bpmText(if (bpm > 0) "+$bpm" else bpm.toString())
     }
 }

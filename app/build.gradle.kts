@@ -14,6 +14,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    // Both supported languages must also be available offline in an app bundle.
+    bundle.language.enableSplit = false
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
         release {
@@ -40,6 +42,28 @@ kotlin {
             "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
         )
     }
+}
+
+// Android can otherwise fall through to a secondary Russian locale before the
+// unqualified English strings. Keep a single source of truth for both variants.
+abstract class EnglishResources : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val values: DirectoryProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val target = output.dir("values-en").get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        values.asFileTree.matching { include("strings*.xml") }.forEach { it.copyTo(target.resolve(it.name)) }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val english = tasks.register<EnglishResources>("generate${variant.name.replaceFirstChar { it.uppercase() }}EnglishResources") {
+        values.set(layout.projectDirectory.dir("src/main/res/values"))
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(english, EnglishResources::output)
 }
 
 dependencies {

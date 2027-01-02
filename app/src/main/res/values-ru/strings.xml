@@ -86,4 +86,5 @@
     <string name="caffeine_amount">Sustenance передал данные о кофеине — %1$s мг (%2$s).</string>
     <string name="caffeine_estimate">По оценке Sustenance, в порции «%2$s» около %1$s мг кофеина.</string>
     <string name="allow_notifications">Разрешить уведомления Android</string>
+    <string name="language">Язык</string>
 </resources>

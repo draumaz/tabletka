@@ -13,10 +13,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.Session
 
@@ -40,17 +43,17 @@ internal fun BoxScope.DoseSelectionBar(
                 Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SpringIconButton(onClear) { Icon(Icons.Rounded.Close, "Clear selection") }
+                SpringIconButton(onClear) { Icon(Icons.Rounded.Close, stringResource(R.string.clear_selection)) }
                 Text(
-                    "$count selected", Modifier.weight(1f).padding(horizontal = 6.dp)
+                    stringResource(R.string.selected_count, count), Modifier.weight(1f).padding(horizontal = 6.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
                 )
                 SpringIconButton(onSelectAll, enabled = count in 1 until total) {
-                    Icon(Icons.Rounded.SelectAll, "Select all doses")
+                    Icon(Icons.Rounded.SelectAll, stringResource(R.string.select_all))
                 }
                 SpringIconButton(onDelete, enabled = count > 0) {
-                    Icon(Icons.Rounded.Delete, "Delete selected doses", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Rounded.Delete, stringResource(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -61,22 +64,22 @@ internal fun BoxScope.DoseSelectionBar(
 internal fun DeleteDosesDialog(session: Session, ids: Set<String>, dismiss: () -> Unit, onDelete: () -> Unit) {
     val single = session.doses.singleOrNull { it.id in ids }
     val description = when {
-        single != null -> "This removes ${single.displayTitle} from your journal."
-        else -> "This removes the ${ids.size} selected entries from your journal."
+        single != null -> stringResource(R.string.delete_item_detail, single.displayTitle)
+        else -> pluralStringResource(R.plurals.delete_items_detail, ids.size, ids.size)
     }
     val ending = when {
         ids.size < session.doses.size -> ""
-        session.notes.isNotEmpty() || !session.note.isNullOrBlank() -> " This also deletes the session and its notes."
-        else -> " This also removes the empty session."
+        session.notes.isNotEmpty() || !session.note.isNullOrBlank() -> stringResource(R.string.delete_and_notes)
+        else -> stringResource(R.string.delete_empty_session)
     }
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(if (single != null) "Delete entry?" else "Delete ${ids.size} entries?") },
-        text = { Text(description + ending) },
+        title = { Text(if (single != null) stringResource(R.string.confirm_delete_entry) else pluralStringResource(R.plurals.confirm_delete_entries, ids.size, ids.size)) },
+        text = { Text(listOf(description, ending).filter(String::isNotEmpty).joinToString(" ")) },
         confirmButton = {
-            SpringTextButton(onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            SpringTextButton(onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { SpringTextButton(dismiss) { Text("Cancel") } },
+        dismissButton = { SpringTextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -86,9 +89,9 @@ internal fun CombineSessionsDialog(
 ) {
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Combine with previous session?") },
-        text = { Text("Combine this session with $previousLabel? All $total entries and their notes will stay together.") },
-        confirmButton = { SpringTextButton(onCombine) { Text("Combine") } },
-        dismissButton = { SpringTextButton(dismiss) { Text("Cancel") } },
+        title = { Text(stringResource(R.string.confirm_combine)) },
+        text = { Text(stringResource(R.string.confirm_combine_detail, previousLabel, total)) },
+        confirmButton = { SpringTextButton(onCombine) { Text(stringResource(R.string.combine)) } },
+        dismissButton = { SpringTextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

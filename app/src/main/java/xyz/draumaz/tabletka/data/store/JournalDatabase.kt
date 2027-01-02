@@ -133,7 +133,7 @@ class JournalDatabase(context: Context, val profileId: String) :
 
     fun loadDoses(): List<DoseEntry> {
         val out = mutableListOf<DoseEntry>()
-        readableDatabase.rawQuery("SELECT * FROM doses ORDER BY timestamp_ms DESC", null).use { c ->
+        readableDatabase.rawQuery("SELECT * FROM doses ORDER BY timestamp_ms DESC, id", null).use { c ->
             while (c.moveToNext()) {
                 out.add(
                     DoseEntry(
@@ -316,7 +316,7 @@ class JournalDatabase(context: Context, val profileId: String) :
 
     fun loadSessionNotes(): List<SessionNote> {
         val out = mutableListOf<SessionNote>()
-        readableDatabase.rawQuery("SELECT * FROM session_notes ORDER BY timestamp_ms ASC", null).use { c ->
+        readableDatabase.rawQuery("SELECT * FROM session_notes ORDER BY timestamp_ms ASC, id", null).use { c ->
             while (c.moveToNext()) {
                 val desc = try {
                     (JsonCodec.parse(c.getString(10) ?: "[]") as? JsonValue.Arr)?.items

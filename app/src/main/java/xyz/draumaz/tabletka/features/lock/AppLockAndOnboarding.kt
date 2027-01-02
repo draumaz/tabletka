@@ -1,8 +1,7 @@
 package xyz.draumaz.tabletka.features.lock
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,7 +54,7 @@ fun AppLockScreen(
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMediumEmphasized)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (error) "Incorrect passcode. Try again." else "Enter your passcode",
+                if (error) stringResource(R.string.pin_incorrect) else stringResource(R.string.enter_passcode),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -94,7 +94,7 @@ fun AppLockScreen(
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    if (key == "del") Icon(Icons.AutoMirrored.Rounded.Backspace, "Delete")
+                                    if (key == "del") Icon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.delete))
                                     else Text(key, style = MaterialTheme.typography.headlineSmallEmphasized.copy(fontFeatureSettings = "tnum"))
                                 }
                             }
@@ -114,22 +114,22 @@ fun OnboardingSheet(
 ) {
     var mode by remember { mutableStateOf(profile.libraryMode) }
     var tier by remember { mutableStateOf(profile.disclosureTier) }
-    DetailSheet("Welcome to Tabletka", dismiss = { onComplete(profile.copy(libraryMode = mode, disclosureTier = tier, onboardingDone = true)) }) {
+    DetailSheet(stringResource(R.string.welcome_title), dismiss = { onComplete(profile.copy(libraryMode = mode, disclosureTier = tier, onboardingDone = true)) }) {
         Text(
-            "A local-first dose journal, pharmacology reference, and pharmacokinetic timeline. Everything stays on your device — no account required.",
+            stringResource(R.string.welcome_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("Catalog view", style = MaterialTheme.typography.titleMediumEmphasized)
-        ChoiceStrip(LibraryMode.entries, mode, { it.label }) { mode = it }
+        Text(stringResource(R.string.catalog_view), style = MaterialTheme.typography.titleMediumEmphasized)
+        ChoiceStrip(LibraryMode.entries, mode, { stringResource(it.labelRes) }) { mode = it }
         Text(
-            if (mode == LibraryMode.MEDICAL) "Shows approved medicines and supplements first."
-            else "Shows the full 1,200+ substance pharmacology reference.",
+            if (mode == LibraryMode.MEDICAL) stringResource(R.string.catalog_medical_hint)
+            else stringResource(R.string.catalog_full_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("Detail level", style = MaterialTheme.typography.titleMediumEmphasized)
-        ChoiceStrip(DisclosureTier.entries, tier, { it.label }) { tier = it }
+        Text(stringResource(R.string.detail_level), style = MaterialTheme.typography.titleMediumEmphasized)
+        ChoiceStrip(DisclosureTier.entries, tier, { stringResource(it.labelRes) }) { tier = it }
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
             Text(
                 stringResource(R.string.medical_disclaimer),
@@ -145,7 +145,7 @@ fun OnboardingSheet(
         ) {
             Icon(Icons.Rounded.Science, null)
             Spacer(Modifier.width(8.dp))
-            Text("Start journaling")
+            Text(stringResource(R.string.start_journaling))
         }
         SpringOutlinedButton(
             onClick = {
@@ -156,7 +156,7 @@ fun OnboardingSheet(
         ) {
             Icon(Icons.Rounded.MedicalServices, null)
             Spacer(Modifier.width(8.dp))
-            Text("Import existing journal")
+            Text(stringResource(R.string.import_existing))
         }
     }
 }

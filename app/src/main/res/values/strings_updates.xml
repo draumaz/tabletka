@@ -1,0 +1,26 @@
+<resources>
+    <string name="update_checking">Checking GitHub…</string>
+    <string name="update_downloading">Downloading · %1$d%%</string>
+    <string name="update_verifying">Verifying update…</string>
+    <string name="update_install_ready">Ready to install %1$s</string>
+    <string name="update_available">Tabletka %1$s is available</string>
+    <string name="check_failed">Check failed</string>
+    <string name="no_release">No releases published yet</string>
+    <string name="current_release">You’re up to date</string>
+    <string name="update_installed">Installed %1$s · Checked %2$s</string>
+    <string name="check_updates_hint">Check GitHub for new releases. Update checks never send journal entries.</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="update_allow">In Android settings, turn on “Allow from this source” for Tabletka. Then come back here to install.</string>
+    <string name="update_allow_hint">Open Android settings and find “Install unknown apps” for Tabletka.</string>
+    <string name="update_settings">Open Android settings</string>
+    <string name="install_update">Install update</string>
+    <string name="download_update">Download · %1$s</string>
+    <string name="no_compatible_apk">This release has no compatible APK. See GitHub for details.</string>
+    <string name="check_now">Check now</string>
+    <string name="release_notes">What’s new</string>
+    <string name="auto_updates">Automatic checks</string>
+    <string name="auto_updates_hint">Check GitHub when you open Tabletka, at most once every 6 hours. You choose when to download.</string>
+    <string name="check_again">Check again</string>
+    <string name="update_no_browser">Couldn’t open GitHub on this device.</string>
+    <string name="github_releases">View releases on GitHub</string>
+</resources>

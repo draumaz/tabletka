@@ -9,9 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 
 @Composable
 internal fun SessionEffectEstimates(reading: EffectReading?, timeLabel: String?, excludedCount: Int) {
@@ -30,11 +33,11 @@ internal fun SessionEffectEstimates(reading: EffectReading?, timeLabel: String?,
                     maxItemsInEachRow = if (twoColumns) 2 else 1,
                 ) {
                     val title = if (twoColumns && width < 343.dp) type.titleSmallEmphasized else type.titleMediumEmphasized
-                    Text("Modeled effect estimates", Modifier.padding(end = 8.dp), style = title)
+                    Text(stringResource(R.string.effect_estimates), Modifier.padding(end = 8.dp), style = title)
                     if (reading != null) {
                         // Reserve the day offset so crossing midnight doesn't reflow the header.
                         Text(
-                            timeLabel ?: "Peaks",
+                            timeLabel ?: stringResource(R.string.peaks),
                             modifier = if (twoColumns) Modifier.widthIn(min = 76.dp * scale) else Modifier,
                             style = type.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
                             textAlign = TextAlign.End,
@@ -43,7 +46,7 @@ internal fun SessionEffectEstimates(reading: EffectReading?, timeLabel: String?,
                     }
                 }
                 if (reading == null) {
-                    Text("No effect estimates for these entries.", style = type.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.no_effect_estimates), style = type.bodyMedium, color = colors.onSurfaceVariant)
                     return@Column
                 }
                 // At larger text sizes put each value beside its label, then stack at the narrowest widths.
@@ -55,16 +58,16 @@ internal fun SessionEffectEstimates(reading: EffectReading?, timeLabel: String?,
                 ) {
                     val inline = !twoColumns && width >= 210.dp
                     val cell = Modifier.weight(1f)
-                    EffectValue("Mood", reading.mood, inline, cell)
-                    EffectValue("Focus", reading.focus, inline, cell)
-                    EffectValue("Body", reading.body, inline, cell)
-                    EffectValue("HR shift", reading.hrShift, inline, cell)
+                    EffectValue(stringResource(R.string.mood), reading.mood, inline, cell)
+                    EffectValue(stringResource(R.string.focus_label), reading.focus, inline, cell)
+                    EffectValue(stringResource(R.string.body_label), reading.body, inline, cell)
+                    EffectValue(stringResource(R.string.hr_shift), reading.hrShift, inline, cell)
                 }
                 if (excludedCount > 0) {
-                    val skipped = if (excludedCount == 1) "1 entry" else "$excludedCount entries"
-                    Text("Estimates exclude $skipped.", style = type.bodySmall, color = colors.onSurfaceVariant)
+                    val skipped = pluralStringResource(R.plurals.entries, excludedCount, excludedCount)
+                    Text(stringResource(R.string.exclude_count, skipped), style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Text("Population estimate · Not medical advice", style = type.bodySmall, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.estimate_disclaimer), style = type.bodySmall, color = colors.onSurfaceVariant)
             }
         }
     }

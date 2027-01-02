@@ -19,7 +19,6 @@
         <item quantity="one">+%1$d more</item>
         <item quantity="other">+%1$d more</item>
     </plurals>
-    <string name="widget_dot" translatable="false">●</string>
     <string name="widget_preview_row">Caffeine · Peak</string>
     <string name="estimated_phases">Estimated phase starts</string>
     <string name="palette">Palette</string>
@@ -75,4 +74,5 @@
     <string name="caffeine_amount">Sustenance sent %1$s mg of caffeine from %2$s.</string>
     <string name="caffeine_estimate">Sustenance estimated %1$s mg of caffeine from %2$s.</string>
     <string name="allow_notifications">Allow Android notifications</string>
+    <string name="language">Language</string>
 </resources>

@@ -20,6 +20,16 @@ enum class ImportFormat(val label: String) {
     UNKNOWN("Unknown format"),
 }
 
+/** Human-facing copy is supplied by the caller. JSON and CSV retain stable interchange keys. */
+data class ReportLabels(
+    val notice: String,
+    val interactions: String,
+    val sessions: String,
+    val note: String,
+    val unknownAmount: String,
+    val route: (RouteOfAdministration) -> String,
+)
+
 data class ParsedJournalBundle(
     val format: ImportFormat,
     val doses: List<DoseEntry> = emptyList(),
@@ -197,29 +207,30 @@ object ImportExportEngine {
         title: String,
         sessions: List<Session>,
         interactionsSummary: List<String>,
+        labels: ReportLabels,
     ): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         return buildString {
             appendLine("# $title")
             appendLine()
-            appendLine("> Not medical advice. Pharmacokinetic and interaction models are population estimates.")
+            appendLine("> ${labels.notice}")
             appendLine()
             if (interactionsSummary.isNotEmpty()) {
-                appendLine("## Interaction Findings")
+                appendLine("## ${labels.interactions}")
                 interactionsSummary.forEach { appendLine("- $it") }
                 appendLine()
             }
-            appendLine("## Sessions (${sessions.size})")
+            appendLine("## ${labels.sessions} (${sessions.size})")
             for (s in sessions.sortedByDescending { it.startDateMs }) {
                 appendLine("### ${s.title ?: fmt.format(Date(s.startDateMs))}")
                 if (!s.note.isNullOrBlank()) appendLine(s.note)
                 for (d in s.doses.sortedBy { it.timestampMs }) {
-                    val amt = if (d.isUnknownDose) "Unknown amount" else formatDose(d.amount, d.unit, d.isApproximate, d.amountDeviation)
+                    val amt = if (d.isUnknownDose) labels.unknownAmount else formatDose(d.amount, d.unit, d.isApproximate, d.amountDeviation)
                     val noteSuffix = d.notes?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
-                    appendLine("- `${fmt.format(Date(d.timestampMs))}` **${d.substance}** · $amt · ${d.route.displayName}$noteSuffix")
+                    appendLine("- `${fmt.format(Date(d.timestampMs))}` **${d.substance}** · $amt · ${labels.route(d.route)}$noteSuffix")
                 }
                 for (n in s.notes.sortedBy { it.timestampMs }) {
-                    appendLine("  - Note `${fmt.format(Date(n.timestampMs))}`: ${n.text}")
+                    appendLine("  - ${labels.note} `${fmt.format(Date(n.timestampMs))}`: ${n.text}")
                 }
                 appendLine()
             }

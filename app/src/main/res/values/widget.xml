@@ -18,4 +18,5 @@
         <item name="android:autoSizeStepGranularity">1sp</item>
         <item name="android:fontVariationSettings">"'wdth' 125, 'ROND' 100, 'wght' 800, 'opsz' 32"</item>
     </style>
+    <string name="widget_dot" translatable="false">●</string>
 </resources>

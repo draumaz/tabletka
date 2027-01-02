@@ -1,0 +1,9 @@
+<resources>
+    <string name="update_rate_limit">GitHub is limiting requests. Try again later.</string>
+    <string name="update_unreachable">Couldn’t reach GitHub. Check your connection and try again.</string>
+    <string name="update_read_error">Couldn’t read the latest release. You can view it on GitHub.</string>
+    <string name="update_invalid">This APK didn’t pass the update checks. Nothing was installed.</string>
+    <string name="update_failed">Download failed. Check your connection and free space, then try again.</string>
+    <string name="update_cleared">Android cleared the download. Download the update again.</string>
+    <string name="update_cannot_install">Couldn’t open the Android installer. You can get the APK on GitHub.</string>
+</resources>

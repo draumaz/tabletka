@@ -15,7 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.domain.EntryTime
 import xyz.draumaz.tabletka.domain.entryInstants
 import xyz.draumaz.tabletka.domain.pickerMillis
@@ -34,7 +37,7 @@ internal fun EntryTimeButton(time: EntryTime, onPick: (EntryTime.Exact) -> Unit)
     val label = if (time is EntryTime.Exact) {
         val date = Date(time.timestampMs)
         "${DateFormat.getMediumDateFormat(context).format(date)} · ${DateFormat.getTimeFormat(context).format(date)}"
-    } else "Exact date and time"
+    } else stringResource(R.string.time_exact)
     SpringOutlinedButton(
         onClick = {
             finishTyping()
@@ -77,10 +80,10 @@ private fun EntryTimeDialog(start: Long, dismiss: () -> Unit, confirm: (Long) ->
         onDismissRequest = dismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Entry time", Modifier.weight(1f))
+                Text(stringResource(R.string.time_entry), Modifier.weight(1f))
                 SpringIconButton({ typing = !typing }) {
                     StateIcon(if (typing) Icons.Rounded.Schedule else Icons.Rounded.Keyboard,
-                        if (typing) "Use clock" else "Type time")
+                        if (typing) stringResource(R.string.time_clock) else stringResource(R.string.time_type))
                 }
             }
         },
@@ -88,17 +91,17 @@ private fun EntryTimeDialog(start: Long, dismiss: () -> Unit, confirm: (Long) ->
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SpringTextButton({ calendar = true }) {
-                    Icon(Icons.Rounded.CalendarMonth, "Change date")
+                    Icon(Icons.Rounded.CalendarMonth, stringResource(R.string.time_change_date))
                     Spacer(Modifier.width(8.dp))
-                    Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+                    Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalLocale.current.platformLocale)))
                 }
                 AnimatedContent(typing, label = "time input") { useKeyboard ->
                     if (useKeyboard) TimeInput(clock) else TimePicker(clock, layoutType = TimePickerLayoutType.Vertical)
                 }
                 when (instants.size) {
-                    0 -> Text("Clocks skip this time on this date. Choose another minute.", color = MaterialTheme.colorScheme.error)
+                    0 -> Text(stringResource(R.string.time_skipped), color = MaterialTheme.colorScheme.error)
                     2 -> {
-                        Text("This time occurs twice. Choose the UTC offset.")
+                        Text(stringResource(R.string.time_repeated))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             instants.forEachIndexed { index, ms ->
                                 SpringFilterChip(choice == index, { choice = index }, {
@@ -111,9 +114,9 @@ private fun EntryTimeDialog(start: Long, dismiss: () -> Unit, confirm: (Long) ->
             }
         },
         confirmButton = {
-            SpringTextButton({ selected?.let(confirm) }, enabled = selected != null) { Text("Set time") }
+            SpringTextButton({ selected?.let(confirm) }, enabled = selected != null) { Text(stringResource(R.string.time_set)) }
         },
-        dismissButton = { SpringTextButton(dismiss) { Text("Cancel") } },
+        dismissButton = { SpringTextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
     )
     if (calendar) {
         val picker = rememberDatePickerState(
@@ -127,9 +130,9 @@ private fun EntryTimeDialog(start: Long, dismiss: () -> Unit, confirm: (Long) ->
                         date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
                         calendar = false
                     }
-                }, enabled = picker.selectedDateMillis != null) { Text("Set date") }
+                }, enabled = picker.selectedDateMillis != null) { Text(stringResource(R.string.date_set)) }
             },
-            dismissButton = { SpringTextButton({ calendar = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ calendar = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(picker) }
     }
 }

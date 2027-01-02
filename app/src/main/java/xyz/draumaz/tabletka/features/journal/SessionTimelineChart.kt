@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.Session
 import xyz.draumaz.tabletka.domain.TimelineCurveMode
@@ -87,8 +89,10 @@ internal fun ActiveSessionChart(
     val zone = ZoneId.systemDefault()
     val startLabel = sessionTimeLabel(start, start, zone)
     val endLabel = sessionTimeLabel(end, start, zone)
-    val ticks = remember(session, end, nowMs, zone) {
-        sessionTicks(session, end, nowMs, zone).map { if (it.kind == TickKind.NOW) it.copy(text = "Now") else it }
+    val res = LocalResources.current
+    val now = res.getString(R.string.now)
+    val ticks = remember(session, end, nowMs, zone, now) {
+        sessionTicks(session, end, nowMs, zone).map { if (it.kind == TickKind.NOW) it.copy(text = now) else it }
             .sortedBy { it.kind != TickKind.START && it.kind != TickKind.END && it.kind != TickKind.NOW }
     }
     val ink = LocalContentColor.current
@@ -97,10 +101,10 @@ internal fun ActiveSessionChart(
         ActiveChart(session, projection, chart, activeDoseId, ink, background)
     }
     Column(Modifier.fillMaxWidth().clearAndSetSemantics {
-        contentDescription = "${mode.label} from $startLabel, projected end $endLabel"
+        contentDescription = res.getString(R.string.chart_overview, res.getString(mode.labelRes), startLabel, endLabel)
         preview.track?.let { track ->
-            stateDescription = "${track.line.label} estimated phases, " + track.phases.joinToString { window ->
-                "${window.phase.label} ${sessionTimeLabel(window.startMs, start, zone, projection.showSeconds)}"
+            stateDescription = res.getString(R.string.chart_phases, track.line.label) + ", " + track.phases.joinToString { window ->
+                "${res.getString(window.phase.labelRes)} ${sessionTimeLabel(window.startMs, start, zone, projection.showSeconds)}"
             }
         }
     }) {
@@ -126,6 +130,7 @@ internal fun SessionRowChart(projection: SessionProjection, activeDoseId: String
     val tracks = remember(chart, running) { if (running) chart.phaseTracks() else emptyList() }
     val track = tracks.firstOrNull { it.entry.id == activeDoseId }
     val doseMarkers = remember(tracks) { tracks.map { it.entry.timestampMs to it.line.color } }
+    val res = LocalResources.current
     val current = track?.at(nowMs)
     Box(Modifier.fillMaxWidth().height(if (running) 90.dp else 54.dp)) {
         MultiCurveChart(
@@ -138,8 +143,8 @@ internal fun SessionRowChart(projection: SessionProjection, activeDoseId: String
         )
         if (track != null) {
             PhaseMarkers(track, start, end, current, Modifier.matchParentSize().semantics {
-                contentDescription = "${track.line.label} estimated phases"
-                if (current != null) stateDescription = current.phase.label
+                contentDescription = res.getString(R.string.chart_phases, track.line.label)
+                if (current != null) stateDescription = res.getString(current.phase.labelRes)
             }, markerSize = 16.dp)
         }
     }
@@ -168,28 +173,29 @@ internal fun SessionTimelineChart(
         val ordered = if (focused == null) ticks else listOf(focused) + (ticks - focused)
         ordered.distinctBy { Math.floorDiv(it.timeMs, if (chart.showSeconds) 1_000L else 60_000L) }
     }
+    val res = LocalResources.current
     val label = cursor.label
-    val readings = if (timeMs == null) emptyList() else curves.mapNotNull { it.readAt(timeMs) }
+    val readings = if (timeMs == null) emptyList() else curves.mapNotNull { it.readAt(timeMs) { value -> res.getString(R.string.percent_peak, value) } }
     val colors = MaterialTheme.colorScheme
     val tap = rememberKeyTap()
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.scrubTimeline(ticks, startMs, endMs, timeMs, track, onSelect)) {
             Box(Modifier.fillMaxWidth().height(TimelineHeight).semantics {
-                contentDescription = "Session timeline"
+                contentDescription = res.getString(R.string.chart_timeline)
                 if (label != null) {
-                    stateDescription = listOfNotNull(focused?.kind?.description, label).joinToString(" ") +
-                        active?.let { ", ${track.line.label} estimated ${it.phase.label}" }.orEmpty() +
+                    stateDescription = listOfNotNull(focused?.let { res.getString(it.kind.labelRes) }, label).joinToString(" ") +
+                        active?.let { ", " + res.getString(R.string.chart_phase, track.line.label, res.getString(it.phase.labelRes)) }.orEmpty() +
                         readings.joinToString(separator = "") { ", ${it.line.label} ${it.value}" } +
                         cursor.reading?.let {
-                            ". Modeled mood ${it.mood}, focus ${it.focus}, body ${it.body}, heart rate shift ${it.hrShift}"
+                            ". " + res.getString(R.string.chart_stats, it.mood, it.focus, it.body, it.hrShift)
                         }.orEmpty()
                 }
                 // Keep the individual milestones accessible even if they share a pixel.
                 val next = ticks.asSequence()
                     .filter { it.kind != TickKind.CLOCK && (timeMs == null || it.timeMs > timeMs) }
                     .minByOrNull { it.timeMs }
-                onClick(if (next == null) "Clear marker" else "Next marker") {
+                onClick(res.getString(if (next == null) R.string.clear_marker else R.string.next_marker)) {
                     tap()
                     onSelect(next?.timeMs)
                     true

@@ -1,0 +1,36 @@
+<resources>
+    <string name="tick_start">Session start</string>
+    <string name="tick_dose">Dose</string>
+    <string name="tick_dose_end">Dose end</string>
+    <string name="tick_end">Chart end</string>
+    <string name="tick_phase">Effect phase</string>
+    <string name="tick_time">Time</string>
+    <string name="chart_overview">%1$s from %2$s, projected end %3$s</string>
+    <string name="chart_phases">%1$s estimated phases</string>
+    <string name="chart_phase">%1$s estimated %2$s</string>
+    <string name="chart_timeline">Session timeline</string>
+    <string name="chart_stats">Modeled mood %1$s, focus %2$s, body %3$s, heart rate shift %4$s</string>
+    <string name="next_marker">Next marker</string>
+    <string name="percent_peak">%1$d%% of peak</string>
+    <string name="effect_comedown">Comedown</string>
+    <string name="effect_baseline">Baseline</string>
+    <string name="effect_mild">Mild</string>
+    <string name="effect_good">Good</string>
+    <string name="effect_euphoric">Euphoric</string>
+    <string name="effect_exhausted">Exhausted</string>
+    <string name="effect_foggy">Foggy</string>
+    <string name="effect_light">Light</string>
+    <string name="effect_clear">Clear</string>
+    <string name="effect_driven">Driven</string>
+    <string name="effect_calm">Calm</string>
+    <string name="effect_active">Active</string>
+    <string name="effect_elevated">Elevated</string>
+    <string name="effect_strained">Strained</string>
+    <string name="range_source">Unit: %1$s · Source: %2$s</string>
+    <string name="phase_after_short">After</string>
+    <string name="short_days">%1$sd</string>
+    <string name="short_hours">%1$sh</string>
+    <string name="short_minutes">%1$dm</string>
+    <string name="chart_estimates">Estimates</string>
+    <string name="bac_estimate">BAC %1$.3f</string>
+</resources>

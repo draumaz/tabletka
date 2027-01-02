@@ -1,8 +1,8 @@
 package xyz.draumaz.tabletka.features.tools
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -37,22 +37,22 @@ import xyz.draumaz.tabletka.features.journal.FlowRowCompat
 import java.util.UUID
 import kotlin.math.pow
 
-enum class ToolRoute(val title: String) {
-    LIBRARY("Substance library"),
-    MY_MEDS("My meds"),
-    INVENTORY("Inventory"),
-    INTERACTIONS("Interactions"),
-    HALF_LIFE("Half-life calculator"),
-    STEADY_STATE("Steady state"),
-    INJECTION_LEVELS("Injection levels"),
-    BENZO_EQ("Diazepam equivalence"),
-    OPIOID_MME("Opioid MME"),
-    SOLUTION_MATH("Solution calculator"),
-    PHARMA_TABLE("Pharmacology table"),
-    RECEPTOR_SEARCH("Receptor search"),
-    RECOVERY("Recovery guide"),
-    DRUG_CLASSES("Drug classes"),
-    EFFECT_GLOSSARY("Effect glossary"),
+enum class ToolRoute(@StringRes val title: Int) {
+    LIBRARY(R.string.tool_library),
+    MY_MEDS(R.string.my_meds),
+    INVENTORY(R.string.inventory),
+    INTERACTIONS(R.string.tool_interactions),
+    HALF_LIFE(R.string.half_life_calc),
+    STEADY_STATE(R.string.steady_state),
+    INJECTION_LEVELS(R.string.injection_levels),
+    BENZO_EQ(R.string.benzo_eq),
+    OPIOID_MME(R.string.opioid_mme),
+    SOLUTION_MATH(R.string.solution_calc),
+    PHARMA_TABLE(R.string.pharma_table),
+    RECEPTOR_SEARCH(R.string.receptor_search),
+    RECOVERY(R.string.recovery_guide),
+    DRUG_CLASSES(R.string.drug_classes),
+    EFFECT_GLOSSARY(R.string.effect_glossary),
 }
 
 @Composable
@@ -64,17 +64,17 @@ fun PageScope.ToolsScreen(
     Panels(
         first = {
             PageTitle(stringResource(R.string.tools))
-            SectionTitle("Core")
+            SectionTitle(stringResource(R.string.core_tools))
             Group(
-                { ActionRow("Substance library", "${state.summaries.size} compounds & provenance", Icons.AutoMirrored.Rounded.MenuBook, Tone.Primary) { onOpenTool(ToolRoute.LIBRARY) } },
-                { ActionRow("My meds", "${state.dailyItems.size} scheduled routines", Icons.Rounded.Medication, Tone.Secondary) { onOpenTool(ToolRoute.MY_MEDS) } },
-                { ActionRow("Inventory", "${state.inventoryStates.size} tracked supplies", Icons.Rounded.Inventory2, Tone.Tertiary) { onOpenTool(ToolRoute.INVENTORY) } },
-                { ActionRow("Interaction checker", "PD rules, CYP enzymes & overrides", Icons.Rounded.WarningAmber, Tone.Primary) { onOpenTool(ToolRoute.INTERACTIONS) } },
-                { ActionRow("Backup & cleanup", "Encrypted backups, imports & tools", Icons.Rounded.CloudDone, Tone.Secondary, onOpenBackup) },
+                { ActionRow(stringResource(R.string.tool_library), stringResource(R.string.compounds_hint, state.summaries.size), Icons.AutoMirrored.Rounded.MenuBook, Tone.Primary) { onOpenTool(ToolRoute.LIBRARY) } },
+                { ActionRow(stringResource(R.string.my_meds), stringResource(R.string.routines_hint, state.dailyItems.size), Icons.Rounded.Medication, Tone.Secondary) { onOpenTool(ToolRoute.MY_MEDS) } },
+                { ActionRow(stringResource(R.string.inventory), stringResource(R.string.supplies_hint, state.inventoryStates.size), Icons.Rounded.Inventory2, Tone.Tertiary) { onOpenTool(ToolRoute.INVENTORY) } },
+                { ActionRow(stringResource(R.string.checker), stringResource(R.string.checker_hint), Icons.Rounded.WarningAmber, Tone.Primary) { onOpenTool(ToolRoute.INTERACTIONS) } },
+                { ActionRow(stringResource(R.string.backup_tools), stringResource(R.string.backup_tools_hint), Icons.Rounded.CloudDone, Tone.Secondary, onOpenBackup) },
             )
         },
         second = {
-            SectionTitle("Calculators")
+            SectionTitle(stringResource(R.string.calculators))
             val calcs = listOf(
                 Triple(ToolRoute.HALF_LIFE, Icons.Rounded.Timer, Tone.Primary),
                 Triple(ToolRoute.STEADY_STATE, Icons.AutoMirrored.Rounded.ShowChart, Tone.Secondary),
@@ -87,18 +87,18 @@ fun PageScope.ToolsScreen(
                 calcs.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { (route, icon, tone) ->
-                            ToolGridTile(route.title, icon, tone, Modifier.weight(1f)) { onOpenTool(route) }
+                            ToolGridTile(stringResource(route.title), icon, tone, Modifier.weight(1f)) { onOpenTool(route) }
                         }
                     }
                 }
             }
-            SectionTitle("Reference")
+            SectionTitle(stringResource(R.string.reference))
             Group(
-                { ActionRow("Pharmacology table", "Sort half-lives across substances", Icons.Rounded.TableRows, Tone.Primary) { onOpenTool(ToolRoute.PHARMA_TABLE) } },
-                { ActionRow("Receptor target search", "Filter by 5-HT2A, DAT, MOR, GABA-A…", Icons.Rounded.Hub, Tone.Secondary) { onOpenTool(ToolRoute.RECEPTOR_SEARCH) } },
-                { ActionRow("Drug classes", "Mechanism & PK summaries", Icons.Rounded.Category, Tone.Tertiary) { onOpenTool(ToolRoute.DRUG_CLASSES) } },
-                { ActionRow("Effect glossary", "Structured subjective effect concepts", Icons.Rounded.GlossaryPlaceholder(), Tone.Primary) { onOpenTool(ToolRoute.EFFECT_GLOSSARY) } },
-                { ActionRow("Recovery guide", "Bounded hydration, rest & sleep tips", Icons.Rounded.Spa, Tone.Secondary) { onOpenTool(ToolRoute.RECOVERY) } },
+                { ActionRow(stringResource(R.string.pharma_table), stringResource(R.string.pharma_table_hint), Icons.Rounded.TableRows, Tone.Primary) { onOpenTool(ToolRoute.PHARMA_TABLE) } },
+                { ActionRow(stringResource(R.string.receptor_target), stringResource(R.string.receptor_hint), Icons.Rounded.Hub, Tone.Secondary) { onOpenTool(ToolRoute.RECEPTOR_SEARCH) } },
+                { ActionRow(stringResource(R.string.drug_classes), stringResource(R.string.drug_classes_hint), Icons.Rounded.Category, Tone.Tertiary) { onOpenTool(ToolRoute.DRUG_CLASSES) } },
+                { ActionRow(stringResource(R.string.effect_glossary), stringResource(R.string.glossary_hint), Icons.Rounded.GlossaryPlaceholder(), Tone.Primary) { onOpenTool(ToolRoute.EFFECT_GLOSSARY) } },
+                { ActionRow(stringResource(R.string.recovery_guide), stringResource(R.string.recovery_hint), Icons.Rounded.Spa, Tone.Secondary) { onOpenTool(ToolRoute.RECOVERY) } },
             )
         },
     )
@@ -136,7 +136,7 @@ private fun LazyToolFrame(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized)
                     trailing?.invoke()
                 }
@@ -158,17 +158,17 @@ fun MyMedsScreen(
     var showAdd by remember { mutableStateOf(false) }
 
     ToolFrame(
-        "My meds", onBack,
-        trailing = { SpringIconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, "Add med") } },
+        stringResource(R.string.my_meds), onBack,
+        trailing = { SpringIconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, stringResource(R.string.add_med)) } },
     ) {
         if (state.dailyItems.isEmpty()) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Text("No scheduled medications or supplements yet. Tap + to create a routine.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.no_meds), Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
             }
         } else {
             val grouped = state.dailyItems.groupBy { it.routineName }
             grouped.forEach { (routine, list) ->
-                SectionTitle(routine)
+                SectionTitle(routineLabel(routine))
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     list.forEachIndexed { idx, item ->
                         Surface(
@@ -178,10 +178,10 @@ fun MyMedsScreen(
                         ) {
                             OptionRow(
                                 title = item.substance,
-                                detail = "${item.amount.doseFormatted()} ${item.unit} · ${item.frequency.label} · ${item.reminderTimesMinutes.joinToString { AdherenceEngine.formatMinutes(it) }}",
+                                detail = "${item.amount.doseFormatted()} ${item.unit} · ${stringResource(item.frequency.labelRes)} · ${item.reminderTimesMinutes.joinToString { AdherenceEngine.formatMinutes(it) }}",
                                 leading = { BadgeIcon(Icons.Rounded.Medication, Tone.Secondary) },
                                 trailing = {
-                                    SpringTextButton({ onCheckOff(item, item.reminderTimesMinutes.firstOrNull() ?: 480) }) { Text("Log") }
+                                    SpringTextButton({ onCheckOff(item, item.reminderTimesMinutes.firstOrNull() ?: 480) }) { Text(stringResource(R.string.log_action)) }
                                 },
                             )
                         }
@@ -204,28 +204,28 @@ fun MyMedsScreen(
         var quiet by remember { mutableStateOf(base?.isQuiet ?: false) }
         var bgMed by remember { mutableStateOf(base?.isBackgroundMed ?: false) }
 
-        DetailSheet(if (base == null) "Add scheduled med" else "Edit ${base.substance}", { showAdd = false; editing = null }) {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Substance") }, singleLine = true)
+        DetailSheet(if (base == null) stringResource(R.string.add_schedule) else stringResource(R.string.edit_med, base.substance), { showAdd = false; editing = null }) {
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.substance)) }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(amt, { amt = it }, Modifier.weight(1f), label = { Text("Amount") }, singleLine = true)
-                OutlinedTextField(unit, { unit = it }, Modifier.width(90.dp), label = { Text("Unit") }, singleLine = true)
+                OutlinedTextField(amt, { amt = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.amount)) }, singleLine = true)
+                OutlinedTextField(unit, { unit = it }, Modifier.width(90.dp), label = { Text(stringResource(R.string.unit)) }, singleLine = true)
             }
-            Text("Routine", style = MaterialTheme.typography.labelLargeEmphasized)
-            FlowRowCompat(listOf("Morning", "Afternoon", "Evening", "Night", "Anytime")) { r ->
-                SpringFilterChip(routine == r, { routine = r }, { Text(r) })
+            Text(stringResource(R.string.routine), style = MaterialTheme.typography.labelLargeEmphasized)
+            FlowRowCompat(routinePresets.keys.toList()) { r ->
+                SpringFilterChip(routine == r, { routine = r }, { Text(routineLabel(r)) })
             }
-            Text("Frequency", style = MaterialTheme.typography.labelLargeEmphasized)
+            Text(stringResource(R.string.frequency), style = MaterialTheme.typography.labelLargeEmphasized)
             FlowRowCompat(MedFrequency.entries) { f ->
-                SpringFilterChip(freq == f, { freq = f }, { Text(f.label) })
+                SpringFilterChip(freq == f, { freq = f }, { Text(stringResource(f.labelRes)) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(hour, { hour = it.filter { c -> c.isDigit() } }, Modifier.weight(1f), label = { Text("Hour (0-23)") }, singleLine = true)
-                OutlinedTextField(min, { min = it.filter { c -> c.isDigit() } }, Modifier.weight(1f), label = { Text("Minute") }, singleLine = true)
+                OutlinedTextField(hour, { hour = it.filter { c -> c.isDigit() } }, Modifier.weight(1f), label = { Text(stringResource(R.string.med_hour)) }, singleLine = true)
+                OutlinedTextField(min, { min = it.filter { c -> c.isDigit() } }, Modifier.weight(1f), label = { Text(stringResource(R.string.med_minute)) }, singleLine = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpringFilterChip(remind, { remind = !remind }, { Text("Remind") })
-                SpringFilterChip(quiet, { quiet = !quiet }, { Text("Quiet") })
-                SpringFilterChip(bgMed, { bgMed = !bgMed }, { Text("Background") })
+                SpringFilterChip(remind, { remind = !remind }, { Text(stringResource(R.string.remind)) })
+                SpringFilterChip(quiet, { quiet = !quiet }, { Text(stringResource(R.string.quiet)) })
+                SpringFilterChip(bgMed, { bgMed = !bgMed }, { Text(stringResource(R.string.background_med)) })
             }
             SpringButton(
                 onClick = {
@@ -249,10 +249,10 @@ fun MyMedsScreen(
                     showAdd = false; editing = null
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Save schedule") }
+            ) { Text(stringResource(R.string.save_schedule)) }
             if (base != null) {
                 SpringTextButton({ onDelete(base.id); editing = null }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -270,10 +270,10 @@ fun InventoryScreen(
     var showAdd by remember { mutableStateOf(false) }
     var restockFor by remember { mutableStateOf<InventoryItem?>(null) }
 
-    ToolFrame("Inventory", onBack, trailing = { SpringIconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, "Add supply") } }) {
+    ToolFrame(stringResource(R.string.inventory), onBack, trailing = { SpringIconButton({ showAdd = true }) { Icon(Icons.Rounded.Add, stringResource(R.string.add_supply)) } }) {
         if (state.inventoryStates.isEmpty()) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Text("No supplies tracked yet. Add an item to count down automatically from logged doses.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.no_supplies), Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
             }
         } else {
             state.inventoryStates.forEach { st ->
@@ -288,7 +288,11 @@ fun InventoryScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(st.item.displayTitle, style = MaterialTheme.typography.titleMediumEmphasized)
                                 Text(
-                                    "${st.status.label}${st.estimatedDaysLeft?.let { " · ~${it.toInt()}d left" } ?: ""}",
+                                    stringResource(when (st.status) {
+                                        StockStatus.OK -> R.string.in_stock
+                                        StockStatus.LOW -> R.string.stock_low
+                                        StockStatus.OUT -> R.string.stock_out
+                                    }) + st.estimatedDaysLeft?.let { " · " + stringResource(R.string.stock_left, it.toInt()) }.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = color,
                                 )
@@ -304,9 +308,9 @@ fun InventoryScreen(
                             color = color,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SpringTextButton({ restockFor = st.item }) { Text("Restock / adjust") }
+                            SpringTextButton({ restockFor = st.item }) { Text(stringResource(R.string.restock_adjust)) }
                             Spacer(Modifier.weight(1f))
-                            SpringTextButton({ onDeleteItem(st.item.id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                            SpringTextButton({ onDeleteItem(st.item.id) }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -320,15 +324,15 @@ fun InventoryScreen(
         var unit by remember { mutableStateOf("tabs") }
         var strength by remember { mutableStateOf("") }
         var lowAt by remember { mutableStateOf("5") }
-        DetailSheet("Track supply", { showAdd = false }) {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Substance") }, singleLine = true)
+        DetailSheet(stringResource(R.string.track_supply), { showAdd = false }) {
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.substance)) }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(qty, { qty = it }, Modifier.weight(1f), label = { Text("Starting amount") }, singleLine = true)
-                OutlinedTextField(unit, { unit = it }, Modifier.width(100.dp), label = { Text("Unit") }, singleLine = true)
+                OutlinedTextField(qty, { qty = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.starting_amount)) }, singleLine = true)
+                OutlinedTextField(unit, { unit = it }, Modifier.width(100.dp), label = { Text(stringResource(R.string.unit)) }, singleLine = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(strength, { strength = it }, Modifier.weight(1f), label = { Text("mg per unit (opt.)") }, singleLine = true)
-                OutlinedTextField(lowAt, { lowAt = it }, Modifier.weight(1f), label = { Text("Low alert at") }, singleLine = true)
+                OutlinedTextField(strength, { strength = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.per_unit_mg)) }, singleLine = true)
+                OutlinedTextField(lowAt, { lowAt = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.low_alert)) }, singleLine = true)
             }
             SpringButton(
                 onClick = {
@@ -349,16 +353,16 @@ fun InventoryScreen(
                     showAdd = false
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Save supply") }
+            ) { Text(stringResource(R.string.save_supply)) }
         }
     }
 
     restockFor?.let { item ->
         var amt by remember { mutableStateOf("30") }
         var kind by remember { mutableStateOf(StockEventKind.RESTOCK) }
-        DetailSheet("Update ${item.displayTitle}", { restockFor = null }) {
-            ChoiceStrip(listOf(StockEventKind.RESTOCK, StockEventKind.ADJUSTMENT), kind, { it.label }) { kind = it }
-            OutlinedTextField(amt, { amt = it }, Modifier.fillMaxWidth(), label = { Text("Amount (${item.unit})") }, singleLine = true)
+        DetailSheet(stringResource(R.string.update_supply, item.displayTitle), { restockFor = null }) {
+            ChoiceStrip(listOf(StockEventKind.RESTOCK, StockEventKind.ADJUSTMENT), kind, { stringResource(it.labelRes) }) { kind = it }
+            OutlinedTextField(amt, { amt = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.supply_amount, item.unit)) }, singleLine = true)
             SpringButton(
                 onClick = {
                     val v = amt.toDoubleOrNull() ?: return@SpringButton
@@ -366,7 +370,7 @@ fun InventoryScreen(
                     restockFor = null
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Apply") }
+            ) { Text(stringResource(R.string.apply)) }
         }
     }
 }
@@ -400,9 +404,9 @@ fun InteractionCheckerScreen(
         )
     }
 
-    ToolFrame("Interaction checker", onBack) {
+    ToolFrame(stringResource(R.string.checker), onBack) {
         Column {
-            ItemSearchField(query, { query = it }, "Add a substance")
+            ItemSearchField(query, { query = it }, stringResource(R.string.add_substance))
             val hits = matches.second.takeIf { term.isNotEmpty() && it.isNotEmpty() }
             AnimatedSection(hits, "comparison suggestions") { suggestions ->
                 Box(Modifier.inactiveIf(matches.first != term).padding(top = 12.dp)) {
@@ -435,10 +439,10 @@ fun InteractionCheckerScreen(
 @Composable
 private fun InteractionResults(results: List<InteractionFinding>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("Results (${results.size})")
+        SectionTitle(stringResource(R.string.results_count, results.size))
         if (results.isEmpty()) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Text("No documented class-pair, override, or CYP interactions found between the selected items. Always verify with a pharmacist or prescriber.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.no_interactions), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
         } else {
             results.forEach { f ->
@@ -449,10 +453,10 @@ private fun InteractionResults(results: List<InteractionFinding>) {
                 }
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = bg) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${f.severity.label} · ${f.substanceA} + ${f.substanceB}", style = MaterialTheme.typography.titleSmallEmphasized)
+                        Text("${stringResource(f.severity.labelRes)} · ${f.substanceA} + ${f.substanceB}", style = MaterialTheme.typography.titleSmallEmphasized)
                         Text(f.summary, style = MaterialTheme.typography.bodySmall)
-                        f.pathway?.let { Text("Pathway: $it", style = MaterialTheme.typography.labelSmall) }
-                        f.metabolite?.let { Text("Active metabolite formed: $it", style = MaterialTheme.typography.labelSmall) }
+                        f.pathway?.let { Text(stringResource(R.string.pathway, it), style = MaterialTheme.typography.labelSmall) }
+                        f.metabolite?.let { Text(stringResource(R.string.metabolite_formed, it), style = MaterialTheme.typography.labelSmall) }
                     }
                 }
             }
@@ -467,19 +471,20 @@ fun HalfLifeCalculatorScreen(onBack: () -> Unit) {
     val dose = doseText.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 100.0
     val hlH = hlHoursText.toDoubleOrNull()?.coerceAtLeast(0.1) ?: 5.0
     val ke = PkModel.LN2 / (hlH * 60.0)
-    val curve = remember(dose, hlH) {
+    val remaining = stringResource(R.string.remaining)
+    val curve = remember(dose, hlH, remaining) {
         val totalMin = hlH * 60.0 * 6.0
         val pts = List(60) { i ->
             val t = totalMin * i / 59.0
             (t * 60_000.0).toLong() to PkModel.fractionInBody(t, ke, 4.0 * ke)
         }
-        ChartSeries("Remaining", Color(0xFF9575CD), pts)
+        ChartSeries(remaining, Color(0xFF9575CD), pts)
     }
 
-    ToolFrame("Half-life calculator", onBack) {
+    ToolFrame(stringResource(R.string.half_life_calc), onBack) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text("Dose (mg)") }, singleLine = true)
-            OutlinedTextField(hlHoursText, { hlHoursText = it }, Modifier.weight(1f), label = { Text("Half-life (h)") }, singleLine = true)
+            OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.dose_mg)) }, singleLine = true)
+            OutlinedTextField(hlHoursText, { hlHoursText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.half_life_hours)) }, singleLine = true)
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -487,7 +492,7 @@ fun HalfLifeCalculatorScreen(onBack: () -> Unit) {
                 listOf(1, 2, 3, 5).forEach { n ->
                     val rem = dose * 0.5.pow(n.toDouble())
                     Text(
-                        "After ${n}× t½ (${(hlH * n).doseFormatted()} h): ${rem.doseFormatted()} mg remaining",
+                        stringResource(R.string.decay_after, n, (hlH * n).doseFormatted(), rem.doseFormatted()),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     )
                 }
@@ -509,19 +514,19 @@ fun SteadyStateCalculatorScreen(onBack: () -> Unit) {
         )
     }
     val maxY = res.peakMg.coerceAtLeast(1.0)
-    val series = ChartSeries("Body load", Color(0xFF4FC3F7), res.points.map { (it.first * 3_600_000.0).toLong() to (it.second / maxY) })
+    val series = ChartSeries(stringResource(R.string.body_load), Color(0xFF4FC3F7), res.points.map { (it.first * 3_600_000.0).toLong() to (it.second / maxY) })
 
-    ToolFrame("Steady state", onBack) {
+    ToolFrame(stringResource(R.string.steady_state), onBack) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text("Dose (mg)") }, singleLine = true)
-            OutlinedTextField(intervalText, { intervalText = it }, Modifier.weight(1f), label = { Text("Every (h)") }, singleLine = true)
-            OutlinedTextField(hlText, { hlText = it }, Modifier.weight(1f), label = { Text("t½ (h)") }, singleLine = true)
+            OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.dose_mg)) }, singleLine = true)
+            OutlinedTextField(intervalText, { intervalText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.interval_h)) }, singleLine = true)
+            OutlinedTextField(hlText, { hlText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.half_life_short)) }, singleLine = true)
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MultiCurveChart(listOf(series), Modifier.fillMaxWidth().height(160.dp))
-                Text("Peak: ${res.peakMg.doseFormatted()} mg · Trough: ${res.troughMg.doseFormatted()} mg", style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"))
-                Text("Accumulation ratio: ${"%.2f".format(res.accumulationRatio)}× · Steady state: ~${res.hoursToSteadyState.doseFormatted()} h", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.peak_trough, res.peakMg.doseFormatted(), res.troughMg.doseFormatted()), style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"))
+                Text(stringResource(R.string.accumulation, res.accumulationRatio, res.hoursToSteadyState.doseFormatted()), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -547,22 +552,22 @@ fun InjectionLevelsCalculatorScreen(esters: List<EsterPkProfile>, onBack: () -> 
         Triple(ChartSeries(selected.name, Color(0xFFBA68C8), raw.map { it.first to (it.second / peak) }), peak, raw.last().second)
     }
 
-    ToolFrame("Injection levels", onBack) {
+    ToolFrame(stringResource(R.string.injection_levels), onBack) {
         FlowRowCompat(esters) { e ->
             SpringFilterChip(selected.id == e.id, { selected = e; intervalText = e.typicalIntervalDays.toString() }, { Text(e.name) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text("Dose (mg)") }, singleLine = true)
-            OutlinedTextField(intervalText, { intervalText = it }, Modifier.weight(1f), label = { Text("Every (days)") }, singleLine = true)
+            OutlinedTextField(doseText, { doseText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.dose_mg)) }, singleLine = true)
+            OutlinedTextField(intervalText, { intervalText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.interval_days)) }, singleLine = true)
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MultiCurveChart(listOf(series.first), Modifier.fillMaxWidth().height(160.dp))
                 Text(
-                    "Peak ~${series.second.doseFormatted()} ${selected.canonicalUnit} · Trough ~${series.third.doseFormatted()} ${selected.canonicalUnit}",
+                    stringResource(R.string.injection_peaks, series.second.doseFormatted(), series.third.doseFormatted(), selected.canonicalUnit),
                     style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"),
                 )
-                Text("${selected.source} · Population estimate only.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.source_estimate, selected.source), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -574,26 +579,26 @@ fun BenzoEquivalenceScreen(entries: List<BenzoEquivalent>, onBack: () -> Unit) {
     var amountText by remember { mutableStateOf("1") }
     val amt = amountText.toDoubleOrNull() ?: 1.0
 
-    ToolFrame("Diazepam equivalence", onBack) {
+    ToolFrame(stringResource(R.string.benzo_eq), onBack) {
         if (selected != null) {
             val eq = EquivalenceEngine.toDiazepamMg(amt, selected!!)
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${amt.doseFormatted()} mg ${selected!!.name}", style = MaterialTheme.typography.titleMediumEmphasized)
-                    Text("≈ ${eq.doseFormatted()} mg Diazepam", style = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
+                    Text(stringResource(R.string.eq_mg, amt.doseFormatted(), selected!!.name), style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(stringResource(R.string.eq_diazepam, eq.doseFormatted()), style = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
                     Text(selected!!.source, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            OutlinedTextField(amountText, { amountText = it }, Modifier.fillMaxWidth(), label = { Text("Dose (mg)") }, singleLine = true)
+            OutlinedTextField(amountText, { amountText = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.dose_mg)) }, singleLine = true)
         }
         entries.forEachIndexed { idx, e ->
             Surface(Modifier.fillMaxWidth().cardAction { selected = e }, shape = groupShape(idx, entries.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(e.name, style = MaterialTheme.typography.titleSmallEmphasized)
-                        Text("t½ ${e.halfLifeHours ?: "—"} h · ${e.activeMetabolites ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.eq_metabolites, e.halfLifeHours ?: "—", e.activeMetabolites ?: "—"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("${e.rangeText ?: e.equivDoseMg.doseFormatted()} mg", style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.eq_range, e.rangeText ?: e.equivDoseMg.doseFormatted()), style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -606,25 +611,25 @@ fun OpioidMmeScreen(entries: List<OpioidMmeEntry>, onBack: () -> Unit) {
     var amountText by remember { mutableStateOf("10") }
     val amt = amountText.toDoubleOrNull() ?: 10.0
 
-    ToolFrame("Opioid MME (CDC 2022)", onBack) {
+    ToolFrame(stringResource(R.string.mme_cdc), onBack) {
         if (selected != null) {
             val res = EquivalenceEngine.toOralMme(amt, selected!!)
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = if (res is EquivalenceEngine.OpioidConversion.Linear) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${amt.doseFormatted()} mg ${selected!!.name}", style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(stringResource(R.string.eq_mg, amt.doseFormatted(), selected!!.name), style = MaterialTheme.typography.titleMediumEmphasized)
                     when (res) {
                         is EquivalenceEngine.OpioidConversion.Linear -> {
                             Text("≈ ${res.mme.doseFormatted()} MME", style = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
-                            Text("Factor: ${res.factor}× · ${selected!!.note}", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.eq_factor, res.factor, selected!!.note), style = MaterialTheme.typography.bodySmall)
                         }
                         is EquivalenceEngine.OpioidConversion.Refused -> {
-                            Text("No linear factor", style = MaterialTheme.typography.headlineSmallEmphasized)
+                            Text(stringResource(R.string.no_linear), style = MaterialTheme.typography.headlineSmallEmphasized)
                             Text(res.reason, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
-            OutlinedTextField(amountText, { amountText = it }, Modifier.fillMaxWidth(), label = { Text("Oral dose (mg)") }, singleLine = true)
+            OutlinedTextField(amountText, { amountText = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.oral_mg)) }, singleLine = true)
         }
         entries.forEachIndexed { idx, e ->
             Surface(Modifier.fillMaxWidth().cardAction { selected = e }, shape = groupShape(idx, entries.size), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -633,7 +638,12 @@ fun OpioidMmeScreen(entries: List<OpioidMmeEntry>, onBack: () -> Unit) {
                         Text(e.name, style = MaterialTheme.typography.titleSmallEmphasized)
                         Text(e.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                     }
-                    Text(e.mmePerMg?.let { "${it}×" } ?: e.convertibility.name, style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
+                    Text(e.mmePerMg?.let { "${it}×" } ?: stringResource(when (e.convertibility) {
+                        OpioidConvertibility.LINEAR -> R.string.eq_linear
+                        OpioidConvertibility.NONLINEAR -> R.string.eq_nonlinear
+                        OpioidConvertibility.TRANSDERMAL -> R.string.eq_transdermal
+                        OpioidConvertibility.EXCLUDED -> R.string.eq_excluded
+                    }), style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
                 }
             }
         }
@@ -652,15 +662,15 @@ fun SolutionMathScreen(onBack: () -> Unit) {
     val vol = SolutionMath.doseVolumeMl(d, conc)
     val count = SolutionMath.totalDosesInSolution(p, d)
 
-    ToolFrame("Solution calculator", onBack) {
-        OutlinedTextField(powderMg, { powderMg = it }, Modifier.fillMaxWidth(), label = { Text("Compound mass (mg)") }, singleLine = true)
-        OutlinedTextField(solventMl, { solventMl = it }, Modifier.fillMaxWidth(), label = { Text("Solvent volume (mL)") }, singleLine = true)
-        OutlinedTextField(desiredMg, { desiredMg = it }, Modifier.fillMaxWidth(), label = { Text("Desired dose (mg)") }, singleLine = true)
+    ToolFrame(stringResource(R.string.solution_calc), onBack) {
+        OutlinedTextField(powderMg, { powderMg = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.mass_mg)) }, singleLine = true)
+        OutlinedTextField(solventMl, { solventMl = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.solvent_ml)) }, singleLine = true)
+        OutlinedTextField(desiredMg, { desiredMg = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.desired_mg)) }, singleLine = true)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Concentration: ${conc.doseFormatted()} mg/mL", style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"))
-                Text("Draw ${vol.doseFormatted()} mL", style = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
-                Text("Total doses: ${count.doseFormatted()}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                Text(stringResource(R.string.concentration, conc.doseFormatted()), style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"))
+                Text(stringResource(R.string.solution_draw, vol.doseFormatted()), style = MaterialTheme.typography.displaySmallEmphasized.copy(fontFeatureSettings = "tnum"))
+                Text(stringResource(R.string.solution_total, count.doseFormatted()), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
             }
         }
     }
@@ -669,16 +679,16 @@ fun SolutionMathScreen(onBack: () -> Unit) {
 @Composable
 fun PharmaTableScreen(summaries: List<SubstanceSummary>, onOpenSubstance: (String) -> Unit, onBack: () -> Unit) {
     val withHl = remember(summaries) { summaries.filter { it.halfLifeMinutes != null }.sortedBy { it.halfLifeMinutes } }
-    LazyToolFrame("Pharmacology table", onBack) {
+    LazyToolFrame(stringResource(R.string.pharma_table), onBack) {
         item {
-            Text("Sorted by elimination half-life (${withHl.size} substances).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.sorted_by_hl, withHl.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         itemsIndexed(withHl, key = { _, s -> "${s.id}_${s.normName}" }) { idx, s ->
             Surface(Modifier.fillMaxWidth().cardAction { onOpenSubstance(s.canonicalName) }, shape = groupShape(idx, withHl.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(s.displayName, style = MaterialTheme.typography.titleSmallEmphasized)
-                        Text(s.category.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(s.category.labelRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("t½ ${formatDurationShort(s.halfLifeMinutes!!)}", style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
                 }
@@ -701,9 +711,9 @@ fun ReceptorSearchScreen(catalog: CatalogDatabase, onOpenSubstance: (String) -> 
             value = withContext(Dispatchers.IO) { catalog.searchByTarget(term) }
         }
     }
-    LazyToolFrame("Receptor target search", onBack) {
+    LazyToolFrame(stringResource(R.string.receptor_target), onBack) {
         item {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Target (e.g. 5-HT2A, DAT, MOR, GABA-A)") }, singleLine = true)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.target_hint)) }, singleLine = true)
         }
         item {
             FlowRowCompat(targets.take(14)) { t ->
@@ -726,14 +736,14 @@ fun ReceptorSearchScreen(catalog: CatalogDatabase, onOpenSubstance: (String) -> 
 
 @Composable
 fun DrugClassesScreen(classes: List<DrugClassGuide>, onBack: () -> Unit) {
-    LazyToolFrame("Drug classes", onBack) {
+    LazyToolFrame(stringResource(R.string.drug_classes), onBack) {
         items(classes, key = { it.slug }) { c ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(c.name, style = MaterialTheme.typography.titleMediumEmphasized)
                     Text(c.mechanism, style = MaterialTheme.typography.bodySmall)
-                    Text("PK: ${c.pkSummary}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Cautions: ${c.cautions}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.class_pk, c.pkSummary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.class_cautions, c.cautions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -746,9 +756,9 @@ fun EffectGlossaryScreen(effects: List<EffectConcept>, onBack: () -> Unit) {
     val filtered = remember(effects, query) {
         if (query.isBlank()) effects else effects.filter { it.name.contains(query, true) || it.domain.contains(query, true) || it.summary.contains(query, true) }
     }
-    LazyToolFrame("Effect glossary", onBack) {
+    LazyToolFrame(stringResource(R.string.effect_glossary), onBack) {
         item {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Filter effects…") }, singleLine = true)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.filter_effects)) }, singleLine = true)
         }
         itemsIndexed(filtered, key = { _, e -> e.id }) { idx, e ->
             Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, filtered.size), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -766,11 +776,11 @@ fun EffectGlossaryScreen(effects: List<EffectConcept>, onBack: () -> Unit) {
 
 @Composable
 fun RecoveryGuideScreen(classes: List<DrugClassGuide>, onBack: () -> Unit) {
-    LazyToolFrame("Recovery guide", onBack) {
+    LazyToolFrame(stringResource(R.string.recovery_guide), onBack) {
         item {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(
-                    "Hydration balance: ~250 mL/hour while physically active, less at rest, favoring electrolytes. More is not safer — excessive plain water causes hyponatremia.",
+                    stringResource(R.string.recovery_water),
                     Modifier.padding(14.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,

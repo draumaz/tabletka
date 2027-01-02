@@ -1,0 +1,36 @@
+<resources>
+    <string name="filter_journal">Фильтр журнала</string>
+    <string name="remove_filter">Убрать фильтр</string>
+    <string name="ready_to_log">Можно начать</string>
+    <string name="all_clear">Нет активных записей</string>
+    <string name="meds_today">Лекарства на сегодня</string>
+    <string name="manage">Настроить</string>
+    <string name="log_action">Отметить</string>
+    <string name="filter_empty">Сначала добавьте запись. Потом можно будет отбирать записи по веществу, классу или метке.</string>
+    <string name="substance">Вещество</string>
+    <string name="substance_class">Класс</string>
+    <string name="tag">Метка</string>
+    <string name="clear_all">Очистить всё</string>
+    <string name="done">Готово</string>
+    <string name="no_entries">Записей пока нет</string>
+    <string name="first_entry_help">Нажмите «Записать дозу». Чтобы видеть журнал на других устройствах, подключите синхронизацию в настройках.</string>
+    <string name="no_timeline">Лента пуста</string>
+    <string name="timeline_hint">Здесь записи появятся в хронологическом порядке.</string>
+    <string name="no_groups">Пока нет групп</string>
+    <string name="groups_hint">Здесь записи группируются по веществу.</string>
+    <string name="no_results">Подходящих записей нет</string>
+    <string name="clear_filter_help">Уберите фильтр, чтобы увидеть больше записей.</string>
+    <string name="modeled_count">В расчёте %1$d</string>
+    <string name="open_session">Открыть текущий сеанс</string>
+    <string name="est_amount">≈ %1$s %2$s%3$s</string>
+    <string name="medications">Лекарства</string>
+    <string name="just_now">только что</string>
+    <string name="minutes_ago">%1$d мин назад</string>
+    <string name="hours_ago">%1$d ч назад</string>
+    <string name="days_ago">%1$d дн. назад</string>
+    <string name="session_tab">Сеансы</string>
+    <string name="timeline_tab">Лента</string>
+    <string name="grouped_tab">По веществам</string>
+    <string name="last_entry">%1$s · Последняя %2$s</string>
+    <string name="more_alerts">%1$s… (ещё %2$d)</string>
+</resources>

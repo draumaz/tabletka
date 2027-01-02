@@ -12,9 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.design.ChartSeries
 import xyz.draumaz.tabletka.design.SpringIconButton
 import xyz.draumaz.tabletka.domain.doseFormatted
@@ -22,10 +24,10 @@ import kotlin.math.roundToInt
 
 internal data class CurveReading(val line: ChartSeries, val level: Double, val value: String)
 
-internal fun SessionCurve.readAt(timeMs: Long): CurveReading? {
+internal fun SessionCurve.readAt(timeMs: Long, percent: (Int) -> String = { "$it% of peak" }): CurveReading? {
     val level = levelAt(line.points, timeMs)?.coerceIn(0.0, 1.0) ?: return null
     val value = if (body == null) {
-        "${(level * 100).roundToInt()}% of peak"
+        percent((level * 100).roundToInt())
     } else {
         "${(level * body.peakAmount).doseFormatted()} ${body.unit}"
     }
@@ -62,10 +64,10 @@ internal fun SessionReadout(
                         time, Modifier.background(colors.primaryContainer, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
                         style = type.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"), color = colors.onPrimaryContainer,
                     )
-                    Text("Estimates", style = type.labelMedium, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.chart_estimates), style = type.labelMedium, color = colors.onSurfaceVariant)
                 }
                 SpringIconButton(onClear, Modifier.size(48.dp)) {
-                    Icon(Icons.Rounded.Close, "Clear marker")
+                    Icon(Icons.Rounded.Close, stringResource(R.string.clear_marker))
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -88,7 +90,7 @@ internal fun SessionReadout(
             }
         }
         if (curves.isEmpty()) {
-            Text("No amount estimate for these entries.", style = type.bodySmall, color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.no_amount_estimate), style = type.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }

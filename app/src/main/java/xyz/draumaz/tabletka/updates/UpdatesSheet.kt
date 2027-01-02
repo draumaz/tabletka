@@ -13,7 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import xyz.draumaz.tabletka.BuildConfig
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.design.*
 import java.text.DateFormat
 import java.util.Date
@@ -34,24 +37,24 @@ internal fun UpdatesSheet(model: UpdateModel) {
     val progress = model.progress
     val ready = model.ready
     var canInstall by remember { mutableStateOf(false) }
-    var linkError by remember { mutableStateOf<String?>(null) }
+    var linkError by remember { mutableStateOf<Int?>(null) }
     LifecycleResumeEffect(ready) {
         canInstall = ready && context.packageManager.canRequestPackageInstalls()
         onPauseOrDispose {}
     }
     val button = Modifier.fillMaxWidth().heightIn(min = 52.dp)
     val title = when {
-        model.checking -> "Checking GitHub…"
-        progress != null -> if (progress < 1f) "Downloading · ${(progress * 100).roundToInt()}%" else "Verifying update…"
-        ready -> "Ready to install ${release?.version}"
-        release != null -> "Tabletka ${release.version} is available"
-        model.error != null -> "Check failed"
-        model.result == ReleaseCheck.Unpublished -> "No releases published yet"
-        model.result == ReleaseCheck.Current -> "You’re up to date"
+        model.checking -> stringResource(R.string.update_checking)
+        progress != null -> if (progress < 1f) stringResource(R.string.update_downloading, (progress * 100).roundToInt()) else stringResource(R.string.update_verifying)
+        ready -> stringResource(R.string.update_install_ready, release?.version.orEmpty())
+        release != null -> stringResource(R.string.update_available, release.version)
+        model.error != null -> stringResource(R.string.check_failed)
+        model.result == ReleaseCheck.Unpublished -> stringResource(R.string.no_release)
+        model.result == ReleaseCheck.Current -> stringResource(R.string.current_release)
         else -> "Tabletka ${BuildConfig.VERSION_NAME}"
     }
 
-    DetailSheet("App updates", model::dismiss) {
+    DetailSheet(stringResource(R.string.app_updates), model::dismiss) {
         Surface(
             Modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
@@ -64,64 +67,64 @@ internal fun UpdatesSheet(model: UpdateModel) {
                 if (model.checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                 if (model.lastChecked > 0L) {
-                    val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(model.lastChecked))
-                    Text("Installed ${BuildConfig.VERSION_NAME} · Checked $checked", style = MaterialTheme.typography.bodySmall)
+                    val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, LocalLocale.current.platformLocale).format(Date(model.lastChecked))
+                    Text(stringResource(R.string.update_installed, BuildConfig.VERSION_NAME, checked), style = MaterialTheme.typography.bodySmall)
                 } else {
-                    Text("Check for new releases on GitHub. Your journal stays on this device.",
+                    Text(stringResource(R.string.check_updates_hint),
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         (linkError ?: model.error)?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         when {
             model.checking -> Unit
-            progress != null -> SpringOutlinedButton(model::cancelDownload, button) { Text("Cancel download") }
+            progress != null -> SpringOutlinedButton(model::cancelDownload, button) { Text(stringResource(R.string.cancel_download)) }
             ready && !canInstall -> {
-                Text("In Android settings, turn on “Allow from this source” for Tabletka. Then come back here to install.",
+                Text(stringResource(R.string.update_allow),
                     style = MaterialTheme.typography.bodyMedium)
                 SpringButton({
                     linkError = null
                     try {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
                     } catch (_: Exception) {
-                        linkError = "Open Android settings and find “Install unknown apps” for Tabletka."
+                        linkError = R.string.update_allow_hint
                     }
-                }, button) { Text("Open Android settings") }
+                }, button) { Text(stringResource(R.string.update_settings)) }
             }
-            ready -> SpringButton({ model.install { context.startActivity(it) } }, button) { Text("Install update") }
+            ready -> SpringButton({ model.install { context.startActivity(it) } }, button) { Text(stringResource(R.string.install_update)) }
             release?.apk != null -> SpringButton({ model.download() }, button) {
                 Icon(Icons.Rounded.Download, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Download · ${Formatter.formatShortFileSize(context, release.apk.bytes)}")
+                Text(stringResource(R.string.download_update, Formatter.formatShortFileSize(context, release.apk.bytes)))
             }
-            release != null -> Text("This release has no compatible APK. See GitHub for details.",
+            release != null -> Text(stringResource(R.string.no_compatible_apk),
                 style = MaterialTheme.typography.bodyMedium)
-            else -> SpringButton({ linkError = null; model.check() }, button) { Text("Check now") }
+            else -> SpringButton({ linkError = null; model.check() }, button) { Text(stringResource(R.string.check_now)) }
         }
         if (!model.checking && release != null && release.notes.isNotBlank()) {
-            Text("What’s new", style = MaterialTheme.typography.titleMediumEmphasized)
+            Text(stringResource(R.string.release_notes), style = MaterialTheme.typography.titleMediumEmphasized)
             Text(release.notes, style = MaterialTheme.typography.bodyMedium)
         }
         Group({
-            SwitchRow("Automatic checks", "Check GitHub when you open Tabletka, at most once every 6 hours. You choose when to download.",
+            SwitchRow(stringResource(R.string.auto_updates), stringResource(R.string.auto_updates_hint),
                 Icons.Rounded.Update, model.automatic, Tone.Secondary, model::setAutomaticChecks)
         })
         if (release != null && !model.checking && progress == null) {
-            SpringOutlinedButton({ linkError = null; model.check() }, button) { Text("Check again") }
+            SpringOutlinedButton({ linkError = null; model.check() }, button) { Text(stringResource(R.string.check_again)) }
         }
         SpringTextButton({
             linkError = null
             try {
                 uriHandler.openUri(release?.page ?: RELEASES_PAGE)
             } catch (_: Exception) {
-                linkError = "Couldn’t open GitHub on this device."
+                linkError = R.string.update_no_browser
             }
         }, Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
             Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text("View releases on GitHub")
+            Text(stringResource(R.string.github_releases))
         }
     }
 }

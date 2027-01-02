@@ -11,10 +11,13 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import xyz.draumaz.tabletka.MainActivity
 import xyz.draumaz.tabletka.R
+import xyz.draumaz.tabletka.design.labelRes
 import xyz.draumaz.tabletka.domain.DailyDoseItem
 import xyz.draumaz.tabletka.domain.DoseEntry
 import xyz.draumaz.tabletka.domain.NotificationPrefs
+import xyz.draumaz.tabletka.domain.RouteOfAdministration
 import xyz.draumaz.tabletka.domain.doseFormatted
+import xyz.draumaz.tabletka.settings.AppLanguage
 import xyz.draumaz.tabletka.updates.UpdateInstaller
 import java.util.Calendar
 
@@ -22,7 +25,8 @@ import java.util.Calendar
  * Schedules local medication reminders, check-ins, and low-stock notifications
  * respecting quiet hours and privacy disclosure modes (hide names / hide details).
  */
-class ReminderScheduler(private val context: Context) {
+class ReminderScheduler(private val base: Context) {
+    private val context get() = AppLanguage.localized(base)
     private val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -30,12 +34,12 @@ class ReminderScheduler(private val context: Context) {
         ensureChannels()
     }
 
-    private fun ensureChannels() {
+    internal fun ensureChannels() {
         val channels = listOf(
             NotificationChannel(CH_CAFFEINE, context.getString(R.string.caffeine_channel), NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel(CH_MEDS, "Medication reminders", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel(CH_CHECKIN, "Session check-ins", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel(CH_INVENTORY, "Low stock alerts", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CH_MEDS, context.getString(R.string.med_reminders), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CH_CHECKIN, context.getString(R.string.session_checkins), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CH_INVENTORY, context.getString(R.string.low_stock), NotificationManager.IMPORTANCE_DEFAULT),
         )
         channels.forEach { nm.createNotificationChannel(it) }
     }
@@ -52,17 +56,7 @@ class ReminderScheduler(private val context: Context) {
                 set(Calendar.MILLISECOND, 0)
                 if (timeInMillis <= now.timeInMillis) add(Calendar.DAY_OF_YEAR, 1)
             }
-            val title = when {
-                prefs.hideDetails -> "Tabletka"
-                prefs.hideReminderNames -> "Time for your dose"
-                else -> item.substance
-            }
-            val body = when {
-                prefs.hideDetails -> "Reminder"
-                prefs.hideReminderNames -> "Scheduled medication reminder"
-                else -> "${item.amount.doseFormatted()} ${item.unit} · ${item.route.displayName}"
-            }
-            scheduleOnce(item.id.hashCode(), CH_MEDS, title, body, target.timeInMillis)
+            scheduleOnce(item.id.hashCode(), CH_MEDS, target.timeInMillis, prefs, item)
         }
     }
 
@@ -70,15 +64,13 @@ class ReminderScheduler(private val context: Context) {
         if (!prefs.masterEnabled || !prefs.checkInEnabled) return
         val triggerMs = System.currentTimeMillis() + delayMinutes * 60_000L
         if (isInQuietHours(triggerMs, prefs)) return
-        val title = if (prefs.hideDetails) "Tabletka" else "Session check-in"
-        val body = if (prefs.hideDetails) "Reminder" else "Add a quick note about how you feel."
-        scheduleOnce("ci_$sessionId".hashCode(), CH_CHECKIN, title, body, triggerMs)
+        scheduleOnce("ci_$sessionId".hashCode(), CH_CHECKIN, triggerMs, prefs)
     }
 
     fun notifyLowStock(name: String, remaining: Double, unit: String, prefs: NotificationPrefs) {
         if (!prefs.masterEnabled || !prefs.inventoryEnabled) return
-        val title = if (prefs.hideDetails) "Tabletka" else "Low stock: $name"
-        val body = if (prefs.hideDetails) "Reminder" else "${remaining.doseFormatted()} $unit remaining."
+        val title = if (prefs.hideDetails) context.getString(R.string.app_name) else context.getString(R.string.reminder_low_stock, name)
+        val body = if (prefs.hideDetails) context.getString(R.string.reminder) else context.getString(R.string.reminder_remaining, remaining.doseFormatted(), unit)
         postNow("inv_$name".hashCode(), CH_INVENTORY, title, body)
     }
 
@@ -97,12 +89,19 @@ class ReminderScheduler(private val context: Context) {
         postNow(entry.id.hashCode(), CH_CAFFEINE, title, body)
     }
 
-    private fun scheduleOnce(reqCode: Int, channel: String, title: String, body: String, triggerMs: Long) {
+    // Resolve labels at delivery time. A language change must also affect pending alarms.
+    private fun scheduleOnce(
+        reqCode: Int, channel: String, triggerMs: Long, prefs: NotificationPrefs, item: DailyDoseItem? = null,
+    ) {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra("id", reqCode)
             putExtra("channel", channel)
-            putExtra("title", title)
-            putExtra("body", body)
+            putExtra("private", prefs.hideDetails)
+            if (!prefs.hideDetails && !prefs.hideReminderNames && item != null) {
+                putExtra("medicine", item.substance)
+                putExtra("quantity", "${item.amount.doseFormatted()} ${item.unit}")
+                putExtra("route", item.route.wireValue)
+            }
         }
         val pi = PendingIntent.getBroadcast(
             context, reqCode, intent,
@@ -169,8 +168,19 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra("id", 0)
         val channel = intent.getStringExtra("channel") ?: ReminderScheduler.CH_MEDS
-        val title = intent.getStringExtra("title") ?: "Tabletka"
-        val body = intent.getStringExtra("body") ?: "Reminder"
+        val res = AppLanguage.localized(context).resources
+        val name = intent.getStringExtra("medicine")
+        val (title, body) = when {
+            // Preserve alarms queued by an earlier version of Tabletka.
+            intent.hasExtra("title") -> intent.getStringExtra("title").orEmpty() to intent.getStringExtra("body").orEmpty()
+            intent.getBooleanExtra("private", true) -> res.getString(R.string.app_name) to res.getString(R.string.reminder)
+            channel == ReminderScheduler.CH_CHECKIN -> res.getString(R.string.reminder_checkin) to res.getString(R.string.reminder_checkin_body)
+            name == null -> res.getString(R.string.reminder_title) to res.getString(R.string.reminder_scheduled)
+            else -> {
+                val route = RouteOfAdministration.parse(intent.getStringExtra("route"))
+                name to "${intent.getStringExtra("quantity")} · ${res.getString(route.labelRes)}"
+            }
+        }
         ReminderScheduler(context).postNow(id, channel, title, body)
     }
 }

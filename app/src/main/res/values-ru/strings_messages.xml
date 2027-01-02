@@ -1,0 +1,28 @@
+<resources>
+    <string name="not_found">Не найдено</string>
+    <string name="no_substance">В справочнике нет записи для «%1$s».</string>
+    <string name="decrypt_backup">Расшифровать копию</string>
+    <string name="backup_passphrase">Пароль от копии</string>
+    <string name="unlock_import">Открыть и импортировать</string>
+    <string name="session_failed">Не удалось обновить сеанс. Попробуйте ещё раз.</string>
+    <string name="export_saved">Файл экспорта сохранён</string>
+    <string name="import_failed">Не удалось импортировать записи. Проверьте формат файла.</string>
+    <string name="decrypt_failed">Не удалось открыть копию. Проверьте файл и пароль.</string>
+    <string name="checkin_scheduled">Напоминание о самочувствии через %1$d мин</string>
+    <string name="muted_warning">Предупреждение скрыто. Управляйте им в настройках.</string>
+    <string name="snapshot_saved">Копия для восстановления сохранена</string>
+    <string name="snapshot_restored">Журнал восстановлен из копии</string>
+    <string name="journal_cleared">Журнал очищен. Сохранена копия.</string>
+    <string name="logged">Добавлено — %1$s</string>
+    <string name="report_title">Отчёт Tabletka</string>
+    <string name="session_title">Сеанс Tabletka</string>
+    <string name="report_generated">Создано %1$s</string>
+    <string name="report_notice">Не медицинская рекомендация. Модели основаны на средних данных.</string>
+    <string name="report_interactions">Взаимодействия</string>
+    <string name="report_sessions">Сеансы и приёмы</string>
+    <string name="format_encrypted">Зашифрованная копия</string>
+    <string name="format_legacy">Старый формат Piru JSON</string>
+    <string name="format_table">Таблица CSV / TSV</string>
+    <string name="format_unknown">Неизвестный формат</string>
+    <string name="format_psy">Журнал PsychonautWiki</string>
+</resources>

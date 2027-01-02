@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.draumaz.tabletka.TabletkaApplication
 import xyz.draumaz.tabletka.data.store.ProfileManager
+import xyz.draumaz.tabletka.settings.AppLanguage
 
 class ActiveNowWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -66,7 +67,7 @@ class ActiveNowWidget : AppWidgetProvider() {
             state.activeProfile.id == profiles.activeProfileId() && state.profile.onboardingDone
         if (!visible()) return showPrivate(app, manager)
         val now = System.currentTimeMillis()
-        val card = WidgetCard(app, state, now)
+        val card = WidgetCard(AppLanguage.localized(app), state, now)
         val ids = manager.ids(app)
         for (id in ids) {
             val views = card.views(manager.getAppWidgetOptions(id))
@@ -80,7 +81,7 @@ class ActiveNowWidget : AppWidgetProvider() {
         schedule(context, null)
         val ids = manager.ids(context)
         if (ids.isNotEmpty()) {
-            val privateCard = WidgetCard(context, null, System.currentTimeMillis())
+            val privateCard = WidgetCard(AppLanguage.localized(context), null, System.currentTimeMillis())
             manager.updateAppWidget(ids, privateCard.views(Bundle.EMPTY))
         }
     }

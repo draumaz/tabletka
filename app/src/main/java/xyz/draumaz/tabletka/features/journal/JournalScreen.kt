@@ -3,8 +3,8 @@ package xyz.draumaz.tabletka.features.journal
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -32,15 +33,13 @@ import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
-import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
-import java.util.Locale
 
-enum class JournalViewMode(val label: String) {
-    SESSIONS("Sessions"),
-    TIMELINE("Timeline"),
-    GROUPED("Grouped"),
+enum class JournalViewMode(val label: Int) {
+    SESSIONS(R.string.session_tab),
+    TIMELINE(R.string.timeline_tab),
+    GROUPED(R.string.grouped_tab),
 }
 
 @Composable
@@ -59,7 +58,7 @@ fun JournalScreen(
 ) {
     var mode by rememberSaveable { mutableStateOf(JournalViewMode.SESSIONS) }
     var filterSubstance by rememberSaveable { mutableStateOf<String?>(null) }
-    var filterCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var filterCategory by rememberSaveable { mutableStateOf<SubstanceCategory?>(null) }
     var filterTag by rememberSaveable { mutableStateOf<String?>(null) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -84,7 +83,7 @@ fun JournalScreen(
     val filteredDoses = remember(state.doses, filterSubstance, filterCategory, filterTag) {
         if (!hasFilters) state.doses else state.doses.filter { d ->
             (filterSubstance == null || d.substance.equals(filterSubstance, true)) &&
-                (filterCategory == null || categoryFor(d.substance).displayName == filterCategory) &&
+                (filterCategory == null || categoryFor(d.substance) == filterCategory) &&
                 (filterTag == null || d.tags.any { it.equals(filterTag, true) })
         }
     }
@@ -93,7 +92,7 @@ fun JournalScreen(
         else state.sessions.filter { s ->
             s.doses.any { d ->
                 (filterSubstance == null || d.substance.equals(filterSubstance, true)) &&
-                    (filterCategory == null || categoryFor(d.substance).displayName == filterCategory) &&
+                    (filterCategory == null || categoryFor(d.substance) == filterCategory) &&
                     (filterTag == null || d.tags.any { it.equals(filterTag, true) })
             }
         }
@@ -127,7 +126,7 @@ fun JournalScreen(
                         ) {
                             Icon(
                                 Icons.Rounded.FilterList,
-                                contentDescription = "Filter journal",
+                                contentDescription = stringResource(R.string.filter_journal),
                                 tint = if (hasFilters) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -145,7 +144,7 @@ fun JournalScreen(
                 item(key = "active_filters") {
                     val chips = buildList<Pair<String, () -> Unit>> {
                         filterSubstance?.let { add(it to { filterSubstance = null }) }
-                        filterCategory?.let { add(it to { filterCategory = null }) }
+                        filterCategory?.let { add(stringResource(it.labelRes) to { filterCategory = null }) }
                         filterTag?.let { add("#$it" to { filterTag = null }) }
                     }
                     FlowRowCompat(chips) { (label, clear) ->
@@ -157,7 +156,7 @@ fun JournalScreen(
                             modifier = Modifier.pressScale(source, 0.92f),
                             onClick = { tap(); clear() },
                             label = { Text(label) },
-                            trailingIcon = { Icon(Icons.Rounded.Close, "Remove filter", Modifier.size(16.dp)) },
+                            trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.remove_filter), Modifier.size(16.dp)) },
                         )
                     }
                 }
@@ -180,11 +179,11 @@ fun JournalScreen(
                             Icon(Icons.Rounded.Warning, null)
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    "${worst.severity.label}: ${worst.substanceA} + ${worst.substanceB}",
+                                    "${stringResource(worst.severity.labelRes)}: ${worst.substanceA} + ${worst.substanceB}",
                                     style = MaterialTheme.typography.titleSmallEmphasized,
                                 )
                                 Text(
-                                    if (state.activeInteractions.size > 1) "${worst.summary.take(75)}… (+${state.activeInteractions.size - 1} more)"
+                                    if (state.activeInteractions.size > 1) stringResource(R.string.more_alerts, worst.summary.take(75), state.activeInteractions.size - 1)
                                     else worst.summary,
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 2,
@@ -201,7 +200,7 @@ fun JournalScreen(
             item(key = "hero") {
                 if (state.activeNow.isEmpty()) {
                     Hero(
-                        title = if (state.doses.isEmpty()) "Ready to log" else "All clear",
+                        title = if (state.doses.isEmpty()) stringResource(R.string.ready_to_log) else stringResource(R.string.all_clear),
                         action = stringResource(R.string.log_dose),
                         icon = Icons.Rounded.Add,
                         onClick = { onOpenQuickLog(null) },
@@ -237,13 +236,13 @@ fun JournalScreen(
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Today's meds", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                                Text(stringResource(R.string.meds_today), Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
                                 Text(
                                     "${todayAdherence.takenCount}/${todayAdherence.dueCount}",
                                     style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.primary,
                                 )
-                                SpringTextButton(onClick = onOpenMyMeds) { Text("Manage") }
+                                SpringTextButton(onClick = onOpenMyMeds) { Text(stringResource(R.string.manage)) }
                             }
                             todayAdherence.slots.forEach { slot ->
                                 val fill by animateColorAsState(
@@ -274,7 +273,7 @@ fun JournalScreen(
                                         )
                                     }
                                     if (!slot.isTaken) {
-                                        Text("Log", style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.primary)
+                                        Text(stringResource(R.string.log_action), style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -285,7 +284,7 @@ fun JournalScreen(
 
             // View mode strip
             item(key = "mode_strip") {
-                ChoiceStrip(JournalViewMode.entries, mode, { it.label }) { mode = it }
+                ChoiceStrip(JournalViewMode.entries, mode, { stringResource(it.label) }) { mode = it }
             }
 
             val empty = if (mode == JournalViewMode.SESSIONS) filteredSessions.isEmpty() else filteredDoses.isEmpty()
@@ -323,7 +322,7 @@ fun JournalScreen(
                         ) {
                             OptionRow(
                                 title = name,
-                                detail = "${list.size} ${if (list.size == 1) "entry" else "entries"} · Last ${latest?.let { formatRelativeTime(it.timestampMs, nowMs) } ?: ""}",
+                                detail = stringResource(R.string.last_entry, pluralStringResource(R.plurals.entries, list.size, list.size), latest?.let { formatRelativeTime(it.timestampMs, nowMs) }.orEmpty()),
                                 leading = {
                                     Box(Modifier.size(46.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))).copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
                                         Box(Modifier.size(16.dp).background(Color(SubstanceColorEngine.argbFor(name, categoryFor(name))), CircleShape))
@@ -354,22 +353,22 @@ fun JournalScreen(
 
     if (showFilterSheet) {
         val availableSubstances = remember(state.doses) { state.doses.map { it.substance }.distinct().sorted() }
-        val availableCategories = remember(availableSubstances, state.summaries) { availableSubstances.map { categoryFor(it).displayName }.distinct().sorted() }
+        val availableCategories = remember(availableSubstances, state.summaries) { availableSubstances.map { categoryFor(it) }.distinct().sortedBy { it.displayName } }
         val availableTags = remember(state.doses) { state.doses.flatMap { it.tags }.distinct().sorted() }
-        DetailSheet("Filter journal", { showFilterSheet = false }) {
+        DetailSheet(stringResource(R.string.filter_journal), { showFilterSheet = false }) {
             if (availableSubstances.isEmpty()) {
-                Text("Log entries first to filter by substance, class, or tag.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.filter_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Text("Substance", style = MaterialTheme.typography.titleSmallEmphasized)
+                Text(stringResource(R.string.substance), style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRowCompat(availableSubstances.take(24)) { sub ->
                     SpringFilterChip(filterSubstance == sub, { filterSubstance = if (filterSubstance == sub) null else sub }, { Text(sub) })
                 }
-                Text("Class", style = MaterialTheme.typography.titleSmallEmphasized)
+                Text(stringResource(R.string.substance_class), style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRowCompat(availableCategories) { cat ->
-                    SpringFilterChip(filterCategory == cat, { filterCategory = if (filterCategory == cat) null else cat }, { Text(cat) })
+                    SpringFilterChip(filterCategory == cat, { filterCategory = if (filterCategory == cat) null else cat }, { Text(stringResource(cat.labelRes)) })
                 }
                 if (availableTags.isNotEmpty()) {
-                    Text("Tag", style = MaterialTheme.typography.titleSmallEmphasized)
+                    Text(stringResource(R.string.tag), style = MaterialTheme.typography.titleSmallEmphasized)
                     FlowRowCompat(availableTags.take(20)) { tag ->
                         SpringFilterChip(filterTag == tag, { filterTag = if (filterTag == tag) null else tag }, { Text("#$tag") })
                     }
@@ -379,11 +378,11 @@ fun JournalScreen(
                         SpringOutlinedButton({
                             filterSubstance = null; filterCategory = null; filterTag = null
                         }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text("Clear all")
+                            Text(stringResource(R.string.clear_all))
                         }
                     }
                     SpringButton({ showFilterSheet = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text("Done")
+                        Text(stringResource(R.string.done))
                     }
                 }
             }
@@ -396,20 +395,20 @@ private fun EmptyJournal(mode: JournalViewMode, filtered: Boolean, modifier: Mod
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         AnimatedContent(mode, modifier = Modifier.padding(24.dp), label = "empty journal") { view ->
             val (title, explanation) = when (view) {
-                JournalViewMode.SESSIONS -> "No entries yet" to
-                    "Tap Log dose to get started. Your journal stays on this device."
-                JournalViewMode.TIMELINE -> "Timeline is empty" to
-                    "Your entries will appear here in time order."
-                JournalViewMode.GROUPED -> "No groups yet" to
-                    "Entries for the same substance will appear together here."
+                JournalViewMode.SESSIONS -> stringResource(R.string.no_entries) to
+                    stringResource(R.string.first_entry_help)
+                JournalViewMode.TIMELINE -> stringResource(R.string.no_timeline) to
+                    stringResource(R.string.timeline_hint)
+                JournalViewMode.GROUPED -> stringResource(R.string.no_groups) to
+                    stringResource(R.string.groups_hint)
             }
             Column(
                 Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(if (filtered) "No matching entries" else title, textAlign = TextAlign.Center,
+                Text(if (filtered) stringResource(R.string.no_results) else title, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleMediumEmphasized)
-                Text(if (filtered) "Clear a filter chip to see more entries." else explanation,
+                Text(if (filtered) stringResource(R.string.clear_filter_help) else explanation,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     minLines = 2)
             }
@@ -447,11 +446,11 @@ private fun ActiveNowHeroCard(
                 Text(stringResource(R.string.active_now), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelLargeEmphasized)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${active.size} modeled",
+                        stringResource(R.string.modeled_count, active.size),
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     )
                     if (session != null) {
-                        Icon(Icons.Rounded.ChevronRight, "Open current session", Modifier.padding(start = 6.dp).size(20.dp))
+                        Icon(Icons.Rounded.ChevronRight, stringResource(R.string.open_session), Modifier.padding(start = 6.dp).size(20.dp))
                     }
                 }
             }
@@ -462,10 +461,11 @@ private fun ActiveNowHeroCard(
             // Keep the amount bars on one scale even with different phase names.
             val phases = active.map { phasesByDose[it.lastDose.id].orEmpty().phaseAt(nowMs)?.phase }
             val amountOnly = stringResource(R.string.amount_only)
+            val phaseNames = phases.map { it?.let { phase -> stringResource(phase.labelRes) } ?: amountOnly }
             val phaseStyle = MaterialTheme.typography.labelMediumEmphasized
             val measurer = rememberTextMeasurer()
             val labelWidth = with(LocalDensity.current) {
-                phases.maxOf { measurer.measure(it?.label ?: amountOnly, phaseStyle).size.width }.toDp()
+                phaseNames.maxOf { measurer.measure(it, phaseStyle).size.width }.toDp()
             }
             active.forEachIndexed { index, st ->
                 val dot = colors.activeChartColor(Color(SubstanceColorEngine.argbFor(st.substance, categoryFor(st.substance))))
@@ -480,9 +480,9 @@ private fun ActiveNowHeroCard(
                             Box(Modifier.size(10.dp).background(dot, CircleShape))
                             Text(st.substance, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMediumEmphasized)
                         }
-                        val bacSuffix = st.estimatedBac?.let { " · BAC %.3f".format(it) }.orEmpty()
+                        val bacSuffix = st.estimatedBac?.let { " · " + stringResource(R.string.bac_estimate, it) }.orEmpty()
                         Text(
-                            "est. ${st.remainingAmount.doseFormatted()} ${st.unit}$bacSuffix",
+                            stringResource(R.string.est_amount, st.remainingAmount.doseFormatted(), st.unit, bacSuffix),
                             style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
                         )
                     }
@@ -499,7 +499,7 @@ private fun ActiveNowHeroCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(phase?.icon ?: Icons.Rounded.Schedule, null, Modifier.size(16.dp))
-                            Text(phase?.label ?: amountOnly, style = phaseStyle)
+                            Text(phaseNames[index], style = phaseStyle)
                         }
                         // Wrap below the label only if less than 72 dp is available for the bar.
                         Box(Modifier.weight(1f).widthIn(min = 72.dp).height(8.dp)) {
@@ -566,7 +566,7 @@ private fun LazyItemScope.SessionRowCard(
     halfLifeFor: (String) -> Double?,
     onClick: () -> Unit,
 ) {
-    val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
+    val dateFmt = rememberJournalDateFormat()
     val uniqueSubs = remember(session.doses) { session.doses.map { it.substance }.distinct() }
     val active = activeDose != null
 
@@ -588,14 +588,14 @@ private fun LazyItemScope.SessionRowCard(
                 }
                 Text(
                     session.title?.takeIf { it.isNotBlank() }
-                        ?: if (session.isMaintenance) "Medications" else dateFmt.format(Date(session.startDateMs)),
+                        ?: if (session.isMaintenance) stringResource(R.string.medications) else dateFmt.format(Date(session.startDateMs)),
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMediumEmphasized,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${session.doses.size} ${if (session.doses.size == 1) "dose" else "doses"}",
+                    pluralStringResource(R.plurals.dose_count, session.doses.size, session.doses.size),
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -622,7 +622,7 @@ private fun LazyItemScope.TimelineBubbleRow(
     shape: RoundedCornerShape,
     onClick: () -> Unit,
 ) {
-    val timeFmt = remember { SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()) }
+    val timeFmt = rememberJournalDateFormat(weekday = false)
     val col = Color(SubstanceColorEngine.argbFor(dose.substance, category))
     Surface(Modifier.animateItem().fillMaxWidth().cardAction(onClick = onClick), shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -632,20 +632,21 @@ private fun LazyItemScope.TimelineBubbleRow(
             Box(Modifier.size(12.dp).background(col, CircleShape))
             Column(Modifier.weight(1f)) {
                 Text(dose.displayTitle, style = MaterialTheme.typography.titleSmallEmphasized)
-                val amt = if (dose.isUnknownDose) "Unknown amount" else formatDose(dose.amount, dose.unit, dose.isApproximate, dose.amountDeviation)
-                Text("$amt · ${dose.route.displayName}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val amt = if (dose.isUnknownDose) stringResource(R.string.unknown_amount) else formatDose(dose.amount, dose.unit, dose.isApproximate, dose.amountDeviation)
+                Text("$amt · ${stringResource(dose.route.labelRes)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+@Composable
 fun formatRelativeTime(timestampMs: Long, nowMs: Long): String {
     val diffMin = ((nowMs - timestampMs) / 60_000L).coerceAtLeast(0L)
     return when {
-        diffMin < 1 -> "just now"
-        diffMin < 60 -> "${diffMin}m ago"
-        diffMin < 1440 -> "${diffMin / 60}h ago"
-        else -> "${diffMin / 1440}d ago"
+        diffMin < 1 -> stringResource(R.string.just_now)
+        diffMin < 60 -> stringResource(R.string.minutes_ago, diffMin)
+        diffMin < 1440 -> stringResource(R.string.hours_ago, diffMin / 60)
+        else -> stringResource(R.string.days_ago, diffMin / 1440)
     }
 }

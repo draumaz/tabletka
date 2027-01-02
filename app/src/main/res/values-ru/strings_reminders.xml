@@ -1,0 +1,9 @@
+<resources>
+    <string name="reminder">Напоминание</string>
+    <string name="reminder_title">Время приёма</string>
+    <string name="reminder_scheduled">Напоминание о приёме по расписанию</string>
+    <string name="reminder_checkin">Самочувствие</string>
+    <string name="reminder_checkin_body">Можно записать, как вы себя чувствуете.</string>
+    <string name="reminder_low_stock">Заканчивается запас — %1$s</string>
+    <string name="reminder_remaining">Осталось %1$s %2$s.</string>
+</resources>

@@ -19,12 +19,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
@@ -179,7 +182,7 @@ fun QuickLogSheet(
                     Modifier.padding(bottom = if (results != null) 9.dp else 0.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Log dose", Modifier.semantics { heading() },
+                    Text(stringResource(R.string.log_dose), Modifier.semantics { heading() },
                         style = MaterialTheme.typography.headlineMediumEmphasized)
                     ItemSearchField(query, { query = it }, source = searchSource)
                 }
@@ -216,11 +219,11 @@ fun QuickLogSheet(
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                "${warnings.size} interaction ${if (warnings.size == 1) "alert" else "alerts"}",
+                                pluralStringResource(R.plurals.interactions, warnings.size, warnings.size),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                             )
                             warnings.take(3).forEach { f ->
-                                Text("• ${f.severity.label}: ${f.substanceA} + ${f.substanceB} — ${f.summary.take(90)}", style = MaterialTheme.typography.bodySmall)
+                                Text("• ${stringResource(f.severity.labelRes)}: ${f.substanceA} + ${f.substanceB} — ${f.summary.take(90)}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -252,7 +255,7 @@ fun QuickLogSheet(
                                 if (ladder != null) {
                                     Crossfade(level, animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(), label = "dose level") {
                                         Text(
-                                            if (it != null) "${it.label} · ${ladder.sourceSlug}" else "",
+                                            if (it != null) "${stringResource(it.labelRes)} · ${ladder.sourceSlug}" else "",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             minLines = 1,
@@ -260,7 +263,7 @@ fun QuickLogSheet(
                                     }
                                 }
                             }
-                            SpringIconButton({ staged.removeAt(idx) }) { Icon(Icons.Rounded.Close, "Remove") }
+                            SpringIconButton({ staged.removeAt(idx) }) { Icon(Icons.Rounded.Close, stringResource(R.string.remove)) }
                         }
 
                         // Stepper row
@@ -269,7 +272,7 @@ fun QuickLogSheet(
                                 enabled = !item.isUnknown && item.validAmount,
                                 onClick = { staged[idx] = item.stepped(increase = false) },
                                 modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                            ) { Icon(Icons.Rounded.Remove, "Decrease") }
+                            ) { Icon(Icons.Rounded.Remove, stringResource(R.string.decrease)) }
                             OutlinedTextField(
                                 value = if (item.isUnknown) "" else item.amountText,
                                 onValueChange = { staged[idx] = item.copy(amountText = it) },
@@ -277,14 +280,14 @@ fun QuickLogSheet(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 enabled = !item.isUnknown,
                                 singleLine = true,
-                                label = { Text("Dose (${item.unit})") },
+                                label = { Text(stringResource(R.string.dose_unit, item.unit)) },
                                 modifier = Modifier.weight(1f),
                             )
                             SpringIconButton(
                                 enabled = !item.isUnknown && item.validAmount,
                                 onClick = { staged[idx] = item.stepped(increase = true) },
                                 modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-                            ) { Icon(Icons.Rounded.Add, "Increase") }
+                            ) { Icon(Icons.Rounded.Add, stringResource(R.string.increase)) }
                         }
 
                         // Keep an imported unit or route available even after trying another choice.
@@ -303,16 +306,16 @@ fun QuickLogSheet(
                             ).distinct()
                         }
                         FlowRowCompat(routes) { r ->
-                            SpringFilterChip(item.route == r, { staged[idx] = item.copy(route = r) }, { Text(r.shortName) })
+                            SpringFilterChip(item.route == r, { staged[idx] = item.copy(route = r) }, { Text(stringResource(r.labelRes)) })
                         }
 
                         // Modifiers
                         FlowRowCompat(listOf("approx", "unknown", "volume")) { tag ->
                             when (tag) {
-                                "approx" -> SpringFilterChip(item.isApproximate, { staged[idx] = item.copy(isApproximate = !item.isApproximate) }, { Text("Approx ~") })
-                                "unknown" -> SpringFilterChip(item.isUnknown, { staged[idx] = item.copy(isUnknown = !item.isUnknown) }, { Text("Unknown") })
+                                "approx" -> SpringFilterChip(item.isApproximate, { staged[idx] = item.copy(isApproximate = !item.isApproximate) }, { Text(stringResource(R.string.approx)) })
+                                "unknown" -> SpringFilterChip(item.isUnknown, { staged[idx] = item.copy(isUnknown = !item.isUnknown) }, { Text(stringResource(R.string.unknown)) })
                                 "volume" -> if (item.substance.equals("Alcohol", true)) {
-                                    SpringFilterChip(showVolumeCalc, { showVolumeCalc = !showVolumeCalc }, { Text("ABV × mL") })
+                                    SpringFilterChip(showVolumeCalc, { showVolumeCalc = !showVolumeCalc }, { Text(stringResource(R.string.abv_ml)) })
                                 }
                             }
                         }
@@ -337,11 +340,11 @@ fun QuickLogSheet(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(volMlText, { volMlText = it }, Modifier.weight(1f), label = { Text("mL") }, singleLine = true)
-                                    OutlinedTextField(abvText, { abvText = it }, Modifier.weight(1f), label = { Text("ABV %") }, singleLine = true)
+                                    OutlinedTextField(abvText, { abvText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.abv)) }, singleLine = true)
                                     SpringTextButton({
                                         val g = DoseQuantity.ethanolGrams(volMlText.toDoubleOrNull() ?: 0.0, abvText.toDoubleOrNull() ?: 0.0)
                                         staged[idx] = item.copy(amountText = g.editableAmount(), unit = "g")
-                                    }) { Text("Apply") }
+                                    }) { Text(stringResource(R.string.apply)) }
                                 }
                             }
                         }
@@ -349,7 +352,7 @@ fun QuickLogSheet(
                         OutlinedTextField(
                             value = item.notes,
                             onValueChange = { staged[idx] = item.copy(notes = it) },
-                            label = { Text("Note (optional)") },
+                            label = { Text(stringResource(R.string.note_optional)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -361,21 +364,21 @@ fun QuickLogSheet(
                 item(key = "context") {
                     Column(Modifier.animateItem().fillMaxWidth().padding(top = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("When", style = MaterialTheme.typography.labelLargeEmphasized)
+                        Text(stringResource(R.string.when_entry), style = MaterialTheme.typography.labelLargeEmphasized)
                         FlowRowCompat(state.profile.quickOffsetsMinutes) { off ->
                             val shortcut = EntryTime.Relative(off)
                             SpringFilterChip(
                                 selected = entryTime == shortcut,
                                 onClick = { entryTime = shortcut },
-                                label = { Text(if (off == 0) "Now" else "-${off}m") },
+                                label = { Text(if (off == 0) stringResource(R.string.now) else stringResource(R.string.less_minutes, off)) },
                             )
                         }
                         EntryTimeButton(entryTime) { entryTime = it }
                         if (staged.any { it.route == RouteOfAdministration.ORAL }) {
-                            Text("Meal", style = MaterialTheme.typography.labelLargeEmphasized)
+                            Text(stringResource(R.string.meal), style = MaterialTheme.typography.labelLargeEmphasized)
                             MealChips(meal) { meal = it }
                         }
-                        OutlinedTextField(tagsText, { tagsText = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
+                        OutlinedTextField(tagsText, { tagsText = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.tags_hint)) }, singleLine = true)
 
                         SpringButton(
                             enabled = pending.isEmpty() && staged.all { it.validAmount },
@@ -390,7 +393,7 @@ fun QuickLogSheet(
                         ) {
                             Icon(Icons.Rounded.Check, null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (staged.size == 1) "Save entry" else "Save ${staged.size} entries")
+                            Text(if (staged.size == 1) stringResource(R.string.save_entry) else pluralStringResource(R.plurals.save_entries, staged.size, staged.size))
                         }
                     }
                 }

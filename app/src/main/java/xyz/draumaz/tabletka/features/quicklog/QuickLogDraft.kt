@@ -17,8 +17,8 @@ private val DoseEntry.isEstimate
     get() = !isUnknownDose && (isApproximate || (amountDeviation ?: 0.0) > 0.0)
 
 /** Match the editable value, including quantities too small for a rounded chart label. */
-internal fun DoseEntry.recentAmount(): String {
-    if (isUnknownDose) return "Unknown amount"
+internal fun DoseEntry.recentAmount(unknown: String = "Unknown amount"): String {
+    if (isUnknownDose) return unknown
     val prefix = if (isEstimate) "~" else ""
     return "$prefix${amount.editableAmount()} ${DoseQuantity.normalizeUnit(unit)}"
 }

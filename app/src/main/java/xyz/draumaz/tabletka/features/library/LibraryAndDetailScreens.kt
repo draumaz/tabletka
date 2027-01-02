@@ -1,8 +1,7 @@
 package xyz.draumaz.tabletka.features.library
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,16 +17,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.util.UUID
 import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
 import xyz.draumaz.tabletka.features.journal.FlowRowCompat
+import java.util.UUID
 
 @Composable
 fun LibraryScreen(
@@ -88,13 +89,13 @@ fun LibraryScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onBack != null) SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    if (onBack != null) SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                     Text(
-                        selectedFamily ?: stringResource(R.string.library),
+                        selectedFamily?.let { familyLabel(it) } ?: stringResource(R.string.library),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.displaySmallEmphasized,
                     )
-                    SpringIconButton({ finishTyping(); showCreateCustom = true }) { Icon(Icons.Rounded.Add, "Add custom") }
+                    SpringIconButton({ finishTyping(); showCreateCustom = true }) { Icon(Icons.Rounded.Add, stringResource(R.string.add_custom)) }
                 }
             }
 
@@ -104,18 +105,18 @@ fun LibraryScreen(
 
             item {
                 if (query.isNotBlank()) {
-                    ChoiceStrip(listOf("Library", "Journal"), if (searchScope == 0) "Library" else "Journal", { it }) {
-                        searchScope = if (it == "Library") 0 else 1
+                    ChoiceStrip(listOf(0, 1), searchScope, { stringResource(if (it == 0) R.string.library else R.string.search_journal) }) {
+                        searchScope = it
                     }
                 } else {
-                    ChoiceStrip(LibraryMode.entries, state.profile.libraryMode, { it.label }) { onSetCatalogMode(it) }
+                    ChoiceStrip(LibraryMode.entries, state.profile.libraryMode, { stringResource(it.labelRes) }) { onSetCatalogMode(it) }
                 }
             }
 
             if (searchJournal) {
                 if (journalMatches.isEmpty()) {
                     item {
-                        Text("No journal entries match \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.no_journal_matches, query), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     itemsIndexed(journalMatches, key = { _, d -> d.id }) { idx, d ->
@@ -126,7 +127,7 @@ fun LibraryScreen(
                         ) {
                             OptionRow(
                                 title = d.displayTitle,
-                                detail = "${formatDose(d.amount, d.unit, d.isApproximate)} · ${d.route.displayName}",
+                                detail = "${formatDose(d.amount, d.unit, d.isApproximate)} · ${stringResource(d.route.labelRes)}",
                                 leading = { BadgeIcon(Icons.Rounded.History, Tone.Secondary) },
                                 trailing = { Icon(Icons.Rounded.ChevronRight, null) },
                             )
@@ -136,7 +137,7 @@ fun LibraryScreen(
             } else if (query.isBlank() && selectedFamily == null) {
                 if (state.favorites.isNotEmpty()) {
                     item {
-                        SectionTitle("Favorites")
+                        SectionTitle(stringResource(R.string.favorites))
                         FlowRowCompat(state.favorites.toList()) { name ->
                             SpringAssistChip(onClick = { chooseSubstance(name) }, label = { Text(name) }, leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(16.dp)) })
                         }
@@ -144,7 +145,7 @@ fun LibraryScreen(
                 }
                 if (state.customSubstances.isNotEmpty()) {
                     item {
-                        SectionTitle("Custom substances")
+                        SectionTitle(stringResource(R.string.custom_substances))
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             state.customSubstances.forEachIndexed { idx, c ->
                                 Surface(
@@ -154,10 +155,10 @@ fun LibraryScreen(
                                 ) {
                                     OptionRow(
                                         title = c.displayName ?: c.name,
-                                        detail = "${c.category.displayName} · ${c.unit}",
+                                        detail = "${stringResource(c.category.labelRes)} · ${c.unit}",
                                         leading = { BadgeIcon(Icons.Rounded.EditNote, Tone.Tertiary) },
                                         trailing = {
-                                            SpringIconButton({ onDeleteCustom(c.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
+                                            SpringIconButton({ onDeleteCustom(c.id) }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.delete)) }
                                         },
                                     )
                                 }
@@ -166,18 +167,18 @@ fun LibraryScreen(
                     }
                 }
                 item {
-                    SectionTitle("Custom units")
+                    SectionTitle(stringResource(R.string.custom_units))
                     Group({
                         ActionRow(
-                            "Manage custom units",
-                            if (state.customUnits.isEmpty()) "Define shortcuts like 1 scoop = 5 g"
-                            else "${state.customUnits.size} saved unit presets",
+                            stringResource(R.string.manage_units),
+                            if (state.customUnits.isEmpty()) stringResource(R.string.units_hint)
+                            else pluralStringResource(R.plurals.units_saved, state.customUnits.size, state.customUnits.size),
                             Icons.Rounded.Straighten,
                             Tone.Secondary,
                         ) { showCustomUnits = true }
                     })
                 }
-                item { SectionTitle("Browse by class") }
+                item { SectionTitle(stringResource(R.string.browse_class)) }
                 itemsIndexed(families, key = { _, e -> e.key }) { idx, (fam, list) ->
                     Surface(
                         Modifier.fillMaxWidth().cardAction { finishTyping(); onOpenFamily(fam) },
@@ -185,8 +186,8 @@ fun LibraryScreen(
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         OptionRow(
-                            title = fam,
-                            detail = "${list.size} substances",
+                            title = familyLabel(fam),
+                            detail = pluralStringResource(R.plurals.substances_count, list.size, list.size),
                             leading = {
                                 val c = Color(SubstanceColorEngine.argbFor(fam, list.first().category))
                                 Box(Modifier.size(46.dp).background(c.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
@@ -203,7 +204,7 @@ fun LibraryScreen(
                         SpringTextButton({ finishTyping(); onBack?.invoke() }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("All classes")
+                            Text(stringResource(R.string.all_classes))
                         }
                     }
                 }
@@ -219,8 +220,8 @@ fun LibraryScreen(
                         OptionRow(
                             title = s.displayName,
                             detail = buildString {
-                                append(s.category.displayName)
-                                if (s.isApprovedMedicine) append(" · Approved")
+                                append(stringResource(s.category.labelRes))
+                                if (s.isApprovedMedicine) append(" · ").append(stringResource(R.string.approved))
                                 s.halfLifeMinutes?.let { append(" · t½ ${formatDurationShort(it)}") }
                             },
                             leading = {
@@ -230,7 +231,7 @@ fun LibraryScreen(
                                 }
                             },
                             trailing = {
-                                if (s.isCustom) Text("Custom", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                if (s.isCustom) Text(stringResource(R.string.custom), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 else Icon(Icons.Rounded.ChevronRight, null)
                             },
                         )
@@ -269,17 +270,17 @@ fun CustomUnitsSheet(
     var amountText by remember { mutableStateOf("") }
     var baseUnit by remember { mutableStateOf("mg") }
 
-    DetailSheet("Custom units", dismiss) {
+    DetailSheet(stringResource(R.string.custom_units), dismiss) {
         Text(
-            "Define reusable unit conversions (for example, 1 scoop of Creatine = 5 g).",
+            stringResource(R.string.define_units),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedTextField(substance, { substance = it }, Modifier.fillMaxWidth(), label = { Text("Substance") }, singleLine = true)
-        OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Unit label (e.g. scoop, dropper)") }, singleLine = true)
+        OutlinedTextField(substance, { substance = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.substance)) }, singleLine = true)
+        OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.unit_name)) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(amountText, { amountText = it }, Modifier.weight(1f), label = { Text("Amount per unit") }, singleLine = true)
-            OutlinedTextField(baseUnit, { baseUnit = it }, Modifier.width(100.dp), label = { Text("Base unit") }, singleLine = true)
+            OutlinedTextField(amountText, { amountText = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.unit_quantity)) }, singleLine = true)
+            OutlinedTextField(baseUnit, { baseUnit = it }, Modifier.width(100.dp), label = { Text(stringResource(R.string.base_unit)) }, singleLine = true)
         }
         SpringButton(
             onClick = {
@@ -296,7 +297,7 @@ fun CustomUnitsSheet(
                 substance = ""; label = ""; amountText = ""
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) { Text("Add custom unit") }
+        ) { Text(stringResource(R.string.add_unit)) }
 
         if (units.isNotEmpty()) {
             HorizontalDivider()
@@ -311,7 +312,7 @@ fun CustomUnitsSheet(
                             Text("1 ${u.label} = ${u.amountPerUnit.doseFormatted()} ${u.unit}", style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"))
                             Text(u.substanceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        SpringIconButton({ onDelete(u.id) }) { Icon(Icons.Rounded.DeleteOutline, "Delete unit") }
+                        SpringIconButton({ onDelete(u.id) }) { Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.delete_unit)) }
                     }
                 }
             }
@@ -353,19 +354,19 @@ fun SubstanceDetailScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                     Text(detail.summary.displayName, Modifier.weight(1f), style = MaterialTheme.typography.headlineMediumEmphasized)
                     SpringIconButton(onToggleFavorite) {
-                        StateIcon(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite")
+                        StateIcon(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(R.string.favorite))
                     }
-                    SpringIconButton({ showPersonalize = true }) { Icon(Icons.Rounded.Tune, "Personalize") }
+                    SpringIconButton({ showPersonalize = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.personalize)) }
                 }
             }
 
             item {
                 FlowRowCompat(buildList {
-                    add(detail.summary.category.displayName)
-                    if (detail.summary.isApprovedMedicine) add("Approved medicine")
+                    add(stringResource(detail.summary.category.labelRes))
+                    if (detail.summary.isApprovedMedicine) add(stringResource(R.string.approved_medicine))
                     detail.summary.regulatoryStatus?.uppercase()?.let { add(it) }
                     detail.summary.atcPrimary?.let { add("ATC $it") }
                 }) { chip ->
@@ -387,7 +388,7 @@ fun SubstanceDetailScreen(
                 ) {
                     Icon(Icons.Rounded.Add, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Log ${detail.summary.displayName}")
+                    Text(stringResource(R.string.log_substance, detail.summary.displayName))
                 }
             }
 
@@ -397,7 +398,7 @@ fun SubstanceDetailScreen(
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text(
-                                "${dosesForSubstance.size} logged ${if (dosesForSubstance.size == 1) "entry" else "entries"} in this journal",
+                                stringResource(R.string.journal_entry_count, pluralStringResource(R.plurals.entries, dosesForSubstance.size, dosesForSubstance.size)),
                                 style = MaterialTheme.typography.titleSmallEmphasized,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
@@ -410,7 +411,7 @@ fun SubstanceDetailScreen(
             if (routes.size > 1) {
                 item {
                     FlowRowCompat(routes) { r ->
-                        SpringFilterChip(selectedRoute == r, { selectedRoute = r }, { Text(r.displayName) })
+                        SpringFilterChip(selectedRoute == r, { selectedRoute = r }, { Text(stringResource(r.labelRes)) })
                     }
                 }
             }
@@ -421,9 +422,9 @@ fun SubstanceDetailScreen(
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Dose ranges (${selectedRoute.displayName})", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                                Text(stringResource(R.string.dose_ranges, stringResource(selectedRoute.labelRes)), Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
                                 if (allRouteDoseSources.size > 1) {
-                                    SpringTextButton({ showSourcesSheet = true }) { Text("Compare (${allRouteDoseSources.size})") }
+                                    SpringTextButton({ showSourcesSheet = true }) { Text(stringResource(R.string.compare_count, allRouteDoseSources.size)) }
                                 }
                             }
                             DoseLadderBar(preferredDose)
@@ -440,10 +441,10 @@ fun SubstanceDetailScreen(
                 item {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Duration (${selectedRoute.displayName})", style = MaterialTheme.typography.titleMediumEmphasized)
+                            Text(stringResource(R.string.route_duration, stringResource(selectedRoute.labelRes)), style = MaterialTheme.typography.titleMediumEmphasized)
                             PhaseDurationBar(preferredDur.fillingMissingPhases(detail.summary.category))
                             Text(
-                                "Total ~${formatDurationShort(preferredDur.estimatedTotalMinutes)} · Source: ${preferredDur.sourceSlug}",
+                                stringResource(R.string.total_duration, formatDurationShort(preferredDur.estimatedTotalMinutes), preferredDur.sourceSlug),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -457,7 +458,7 @@ fun SubstanceDetailScreen(
                 item {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Overview", style = MaterialTheme.typography.titleMediumEmphasized)
+                            Text(stringResource(R.string.overview), style = MaterialTheme.typography.titleMediumEmphasized)
                             Text(detail.description, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -469,9 +470,9 @@ fun SubstanceDetailScreen(
                 item {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Interactions & enzymes", style = MaterialTheme.typography.titleMediumEmphasized)
+                            Text(stringResource(R.string.interactions_enzymes), style = MaterialTheme.typography.titleMediumEmphasized)
                             if (detail.interactionClasses.isNotEmpty()) {
-                                Text("Classes: ${detail.interactionClasses.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.classes, detail.interactionClasses.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             detail.cypRoles.forEach { role ->
                                 Text("• ${role.pathway} ${role.role} (${role.strength})${role.note?.let { " — $it" } ?: ""}", style = MaterialTheme.typography.bodySmall)
@@ -487,7 +488,7 @@ fun SubstanceDetailScreen(
                     Surface(Modifier.fillMaxWidth().cardAction { expandPk = !expandPk }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Pharmacology & kinetics", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                                Text(stringResource(R.string.pharmacology), Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
                                 DisclosureArrow(expandPk)
                             }
                             if (expandPk) {
@@ -502,17 +503,17 @@ fun SubstanceDetailScreen(
                                     Text(pkStats.joinToString(" · "), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                                 }
                                 if (detail.activeMetabolites.isNotEmpty()) {
-                                    Text("Active metabolites", style = MaterialTheme.typography.labelLargeEmphasized)
+                                    Text(stringResource(R.string.active_metabolites), style = MaterialTheme.typography.labelLargeEmphasized)
                                     detail.activeMetabolites.forEach { m ->
-                                        Text("• ${m.name} (${m.formationPct.toInt()}% formed, ${m.potencyPct.toInt()}% potency${m.halfLifeMinutes?.let { ", t½ ${formatDurationShort(it)}" } ?: ""})", style = MaterialTheme.typography.bodySmall)
+                                        Text(stringResource(R.string.metabolite_detail, m.name, m.formationPct.toInt(), m.potencyPct.toInt(), m.halfLifeMinutes?.let { ", t½ ${formatDurationShort(it)}" }.orEmpty()), style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 if (detail.bindings.isNotEmpty()) {
-                                    Text("Receptor targets", style = MaterialTheme.typography.labelLargeEmphasized)
+                                    Text(stringResource(R.string.receptor_targets), style = MaterialTheme.typography.labelLargeEmphasized)
                                     detail.bindings.forEach { b ->
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text("${b.target} (${b.action ?: b.kind})", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                            Text("${b.kind} ${b.valueNm.doseFormatted()} nM · ${b.strength.label}", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
+                                            Text("${b.kind} ${b.valueNm.doseFormatted()} nM · ${stringResource(b.strength.labelRes)}", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.primary)
                                         }
                                     }
                                 }
@@ -527,7 +528,7 @@ fun SubstanceDetailScreen(
                 item {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Reported effects", style = MaterialTheme.typography.titleMediumEmphasized)
+                            Text(stringResource(R.string.reported_effects), style = MaterialTheme.typography.titleMediumEmphasized)
                             Text(detail.effects.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -540,11 +541,11 @@ fun SubstanceDetailScreen(
                     Surface(Modifier.fillMaxWidth().cardAction { expandChem = !expandChem }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Chemistry & identifiers", Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                                Text(stringResource(R.string.chemistry), Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
                                 DisclosureArrow(expandChem)
                             }
                             if (expandChem) {
-                                detail.formula?.let { Text("Formula: $it", style = MaterialTheme.typography.bodySmall) }
+                                detail.formula?.let { Text(stringResource(R.string.formula, it), style = MaterialTheme.typography.bodySmall) }
                                 detail.molecularWeight?.let { Text("MW: ${it.doseFormatted()} g/mol", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")) }
                                 detail.xlogp?.let { Text("XLogP: $it", style = MaterialTheme.typography.bodySmall) }
                                 detail.tpsa?.let { Text("TPSA: $it Å²", style = MaterialTheme.typography.bodySmall) }
@@ -562,7 +563,7 @@ fun SubstanceDetailScreen(
                 item {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("Personal notes", style = MaterialTheme.typography.titleSmallEmphasized)
+                            Text(stringResource(R.string.personal_notes), style = MaterialTheme.typography.titleSmallEmphasized)
                             Text(detail.personalNotes, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -571,7 +572,7 @@ fun SubstanceDetailScreen(
 
             item {
                 Text(
-                    "Primary source: ${detail.sourceSlug}${detail.sourceUrl?.let { " · $it" } ?: ""}",
+                    stringResource(R.string.source_primary, detail.sourceSlug + detail.sourceUrl?.let { " · $it" }.orEmpty()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -582,7 +583,7 @@ fun SubstanceDetailScreen(
     }
 
     if (showSourcesSheet) {
-        DetailSheet("Compare dose sources", { showSourcesSheet = false }) {
+        DetailSheet(stringResource(R.string.compare_sources), { showSourcesSheet = false }) {
             allRouteDoseSources.forEach { dr ->
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -631,22 +632,22 @@ fun CustomSubstanceSheet(
     var commonMax by remember { mutableStateOf(existing?.doseRange?.commonMax?.doseFormatted().orEmpty()) }
     var notes by remember { mutableStateOf(existing?.notes.orEmpty()) }
 
-    DetailSheet(if (existing == null) "Custom substance" else "Personalize ${existing.name}", dismiss) {
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, enabled = existing == null)
-        OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text("Display label (optional)") }, singleLine = true)
-        Text("Category", style = MaterialTheme.typography.labelLargeEmphasized)
+    DetailSheet(if (existing == null) stringResource(R.string.custom_substance) else stringResource(R.string.personalize_name, existing.name), dismiss) {
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.name)) }, singleLine = true, enabled = existing == null)
+        OutlinedTextField(displayName, { displayName = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.display_label)) }, singleLine = true)
+        Text(stringResource(R.string.category), style = MaterialTheme.typography.labelLargeEmphasized)
         FlowRowCompat(SubstanceCategory.entries.take(12)) { c ->
-            SpringFilterChip(category == c, { category = c }, { Text(c.displayName) })
+            SpringFilterChip(category == c, { category = c }, { Text(stringResource(c.labelRes)) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text("Default unit") }, singleLine = true)
-            OutlinedTextField(hlHours, { hlHours = it }, Modifier.weight(1f), label = { Text("Half-life (h)") }, singleLine = true)
+            OutlinedTextField(unit, { unit = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.default_unit)) }, singleLine = true)
+            OutlinedTextField(hlHours, { hlHours = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.half_life_hours)) }, singleLine = true)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(commonMin, { commonMin = it }, Modifier.weight(1f), label = { Text("Common min") }, singleLine = true)
-            OutlinedTextField(commonMax, { commonMax = it }, Modifier.weight(1f), label = { Text("Common max") }, singleLine = true)
+            OutlinedTextField(commonMin, { commonMin = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.common_min)) }, singleLine = true)
+            OutlinedTextField(commonMax, { commonMax = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.common_max)) }, singleLine = true)
         }
-        OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Personal notes") }, minLines = 2)
+        OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.personal_notes)) }, minLines = 2)
         SpringButton(
             onClick = {
                 if (name.isBlank()) return@SpringButton
@@ -668,7 +669,7 @@ fun CustomSubstanceSheet(
                 )
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) { Text("Save") }
+        ) { Text(stringResource(R.string.save)) }
     }
 }
 
@@ -678,3 +679,16 @@ private fun DisclosureArrow(expanded: Boolean) {
         MaterialTheme.motionScheme.fastSpatialSpec(), label = "disclosure")
     Icon(Icons.Rounded.ExpandMore, null, Modifier.graphicsLayer { rotationZ = angle })
 }
+
+@Composable
+private fun familyLabel(family: String) = stringResource(when (family) {
+    "Stimulants" -> R.string.family_stimulants
+    "Empathogens" -> R.string.family_empathogens
+    "Hallucinogens" -> R.string.family_hallucinogens
+    "Opioids & Analgesics" -> R.string.family_opioids
+    "Depressants" -> R.string.family_depressants
+    "Cannabinoids" -> R.string.family_cannabinoids
+    "Pharmaceuticals" -> R.string.family_medicines
+    "Supplements" -> R.string.family_supplements
+    else -> R.string.category_other
+})

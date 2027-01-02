@@ -20,11 +20,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.*
 import xyz.draumaz.tabletka.domain.*
@@ -32,7 +35,6 @@ import xyz.draumaz.tabletka.engine.*
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -66,8 +68,9 @@ fun SessionDetailScreen(
     }
     BackHandler(enabled = selecting, onBack = ::clearSelection)
 
-    val dateFmt = remember { SimpleDateFormat("EEE, MMM d · HH:mm", Locale.getDefault()) }
-    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val locale = LocalLocale.current.platformLocale
+    val dateFmt = rememberJournalDateFormat()
+    val timeFmt = remember(locale) { SimpleDateFormat("HH:mm", locale) }
     val previous = remember(session, state.sessions) { SessionEditing.previousFor(session, state.sessions) }
     val previousLabel = previous?.let {
         listOfNotNull(it.title?.takeIf(String::isNotBlank), dateFmt.format(Date(it.startDateMs))).joinToString(" · ")
@@ -83,8 +86,10 @@ fun SessionDetailScreen(
     var extended by rememberSaveable(session.id, startMs, endMs) { mutableStateOf(false) }
     val chart = rememberSessionChart(projection, mode, extended = extended)
 
-    val effects = remember(session.id, session.doses, startMs, endMs, state.profile.bodyWeightKg, state.customUnits) {
-        SessionEffects(session, endMs, state.profile.bodyWeightKg, state.customUnits, categoryFor, halfLifeFor)
+    val resources = LocalResources.current
+    val effects = remember(locale, session.id, session.doses, startMs, endMs, state.profile.bodyWeightKg, state.customUnits) {
+        SessionEffects(session, endMs, state.profile.bodyWeightKg, state.customUnits, categoryFor, halfLifeFor,
+            resources::effectWord) { resources.getString(R.string.bpm, it) }
     }
     val zone = ZoneId.systemDefault()
     val cursor by remember(effects, zone, projection.showSeconds) {
@@ -109,20 +114,20 @@ fun SessionDetailScreen(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SpringIconButton(if (selecting) ::clearSelection else onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
                     }
                     Text(
                         session.title?.takeIf { it.isNotBlank() } ?: dateFmt.format(Date(session.startDateMs)),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.headlineSmallEmphasized,
                     )
-                    SpringIconButton({ onExportSession(session) }) { Icon(Icons.Rounded.Share, "Export session") }
-                    SpringIconButton({ showRename = true }) { Icon(Icons.Rounded.Edit, "Rename") }
+                    SpringIconButton({ onExportSession(session) }) { Icon(Icons.Rounded.Share, stringResource(R.string.export_session)) }
+                    SpringIconButton({ showRename = true }) { Icon(Icons.Rounded.Edit, stringResource(R.string.rename)) }
                 }
             }
 
             item {
-                ChoiceStrip(TimelineCurveMode.entries, mode, { it.label }) { next ->
+                ChoiceStrip(TimelineCurveMode.entries, mode, { stringResource(it.labelRes) }) { next ->
                     // Keep a late marker visible when switching back to the shorter effect curve.
                     // Hold this range throughout the drag so it never resizes under the finger.
                     extended = next == TimelineCurveMode.EFFECT && (selectedMs ?: startMs) > projection.effectEndMs
@@ -150,7 +155,7 @@ fun SessionDetailScreen(
 
             if (interactions.isNotEmpty()) {
                 item {
-                    SectionTitle("Safety & interactions")
+                    SectionTitle(stringResource(R.string.safety_interactions))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         interactions.forEach { f ->
                             val bg = when (f.severity) {
@@ -161,8 +166,8 @@ fun SessionDetailScreen(
                             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = bg) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${f.severity.label}: ${f.substanceA} + ${f.substanceB}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
-                                        SpringTextButton({ onMuteInteraction(f.pairKey) }) { Text("Mute") }
+                                        Text("${stringResource(f.severity.labelRes)}: ${f.substanceA} + ${f.substanceB}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
+                                        SpringTextButton({ onMuteInteraction(f.pairKey) }) { Text(stringResource(R.string.mute)) }
                                     }
                                     Text(f.summary, style = MaterialTheme.typography.bodySmall)
                                 }
@@ -180,7 +185,7 @@ fun SessionDetailScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.NoteAdd, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Add note")
+                        Text(stringResource(R.string.add_note))
                     }
                     SpringFilledTonalButton(
                         onClick = { onScheduleCheckIn(60) },
@@ -188,12 +193,12 @@ fun SessionDetailScreen(
                     ) {
                         Icon(Icons.Rounded.NotificationsActive, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Check-in 1h")
+                        Text(stringResource(R.string.check_in_hour))
                     }
                 }
             }
 
-            item { SectionTitle("Doses") }
+            item { SectionTitle(stringResource(R.string.doses)) }
             itemsIndexed(session.doses, key = { _, d -> "dose:${d.id}" }) { idx, d ->
                 val isSelected = d.id in selection
                 val rowColor by animateColorAsState(
@@ -204,7 +209,7 @@ fun SessionDetailScreen(
                     Modifier.animateItem().fillMaxWidth()
                         .semantics { if (selecting) selected = isSelected }
                         .cardAction(
-                            onLongClickLabel = if (isSelected) "Deselect dose" else "Select dose",
+                            onLongClickLabel = if (isSelected) stringResource(R.string.deselect_dose) else stringResource(R.string.select_dose),
                             onLongClick = { toggleDose(d.id) },
                         ) { if (selecting) toggleDose(d.id) else onOpenEntry(d.id) },
                     shape = groupShape(idx, session.doses.size),
@@ -212,7 +217,7 @@ fun SessionDetailScreen(
                 ) {
                     OptionRow(
                         title = d.displayTitle,
-                        detail = "${timeFmt.format(Date(d.timestampMs))} · ${if (d.isUnknownDose) "Unknown" else formatDose(d.amount, d.unit, d.isApproximate, d.amountDeviation)} · ${d.route.displayName}",
+                        detail = "${timeFmt.format(Date(d.timestampMs))} · ${if (d.isUnknownDose) stringResource(R.string.unknown) else formatDose(d.amount, d.unit, d.isApproximate, d.amountDeviation)} · ${stringResource(d.route.labelRes)}",
                         leading = {
                             val col = Color(SubstanceColorEngine.argbFor(d.substance, categoryFor(d.substance)))
                             Box(Modifier.size(40.dp).background(col.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
@@ -228,7 +233,7 @@ fun SessionDetailScreen(
             }
 
             if (session.notes.isNotEmpty()) {
-                item { SectionTitle("Notes & check-ins") }
+                item { SectionTitle(stringResource(R.string.notes_and_checkins)) }
                 itemsIndexed(session.notes.sortedBy { it.timestampMs }, key = { _, n -> n.id }) { idx, n ->
                     Surface(
                         Modifier.fillMaxWidth().cardAction { editingNote = n },
@@ -238,7 +243,7 @@ fun SessionDetailScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "${n.kind.label} · ${timeFmt.format(Date(n.timestampMs))}",
+                                    "${stringResource(n.kind.labelRes)} · ${timeFmt.format(Date(n.timestampMs))}",
                                     Modifier.weight(1f),
                                     style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.primary,
@@ -249,10 +254,10 @@ fun SessionDetailScreen(
                             }
                             if (n.text.isNotBlank()) Text(n.text, style = MaterialTheme.typography.bodyMedium)
                             val chips = buildList {
-                                n.mood?.let { add("Mood $it") }
-                                n.energy?.let { add("Energy $it") }
-                                n.social?.let { add("Social $it") }
-                                n.heartRate?.let { add("${it.toInt()} bpm") }
+                                n.mood?.let { add(stringResource(R.string.mood_rating, it)) }
+                                n.energy?.let { add(stringResource(R.string.energy_rating, it)) }
+                                n.social?.let { add(stringResource(R.string.social_rating, it)) }
+                                n.heartRate?.let { add(stringResource(R.string.bpm, it.toInt())) }
                             }
                             if (chips.isNotEmpty()) {
                                 Text(chips.joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -265,7 +270,7 @@ fun SessionDetailScreen(
             if (previousLabel != null) {
                 item(key = "combine") {
                     Group({
-                        ActionRow("Combine with previous session", previousLabel, Icons.Rounded.Merge) {
+                        ActionRow(stringResource(R.string.combine_previous), previousLabel, Icons.Rounded.Merge) {
                             clearSelection()
                             confirmCombine = true
                         }
@@ -275,7 +280,7 @@ fun SessionDetailScreen(
 
             item {
                 Group({
-                    ActionRow("Recovery & aftercare", "Category-specific hydration, rest, and sleep guidance", Icons.Rounded.Spa, Tone.Secondary, onOpenRecovery)
+                    ActionRow(stringResource(R.string.recovery), stringResource(R.string.recovery_detail), Icons.Rounded.Spa, Tone.Secondary, onOpenRecovery)
                 })
             }
         }
@@ -301,37 +306,42 @@ fun SessionDetailScreen(
     }
 
     if (showNewNote || editingNote != null) {
-        SessionNoteSheet(
-            sessionId = session.id,
-            existing = editingNote,
-            dismiss = { showNewNote = false; editingNote = null },
-            onSave = {
-                onSaveNote(it)
-                showNewNote = false
-                editingNote = null
-            },
-            onDelete = editingNote?.let { n ->
-                { onDeleteNote(n.id); editingNote = null }
-            },
-        )
+        val latest = editingNote?.let { original -> session.notes.firstOrNull { it.id == original.id } }
+        SyncedEditor(latest, onRemoved = { editingNote = null }) {
+            SessionNoteSheet(
+                sessionId = session.id,
+                existing = latest,
+                dismiss = { showNewNote = false; editingNote = null },
+                onSave = {
+                    onSaveNote(it)
+                    showNewNote = false
+                    editingNote = null
+                },
+                onDelete = latest?.let { n ->
+                    { onDeleteNote(n.id); editingNote = null }
+                },
+            )
+        }
     }
 
     if (showRename) {
-        var titleDraft by remember { mutableStateOf(session.title.orEmpty()) }
-        AlertDialog(
-            onDismissRequest = { showRename = false },
-            title = { Text("Rename session") },
-            text = {
-                OutlinedTextField(titleDraft, { titleDraft = it }, label = { Text("Title") }, singleLine = true)
-            },
-            confirmButton = {
-                SpringTextButton({
-                    onRename(titleDraft.trim().ifBlank { null })
-                    showRename = false
-                }) { Text("Save") }
-            },
-            dismissButton = { SpringTextButton({ showRename = false }) { Text("Cancel") } },
-        )
+        SyncedEditor(session.title) {
+            var titleDraft by remember { mutableStateOf(session.title.orEmpty()) }
+            AlertDialog(
+                onDismissRequest = { showRename = false },
+                title = { Text(stringResource(R.string.rename_session)) },
+                text = {
+                    OutlinedTextField(titleDraft, { titleDraft = it }, label = { Text(stringResource(R.string.title)) }, singleLine = true)
+                },
+                confirmButton = {
+                    SpringTextButton({
+                        onRename(titleDraft.trim().ifBlank { null })
+                        showRename = false
+                    }) { Text(stringResource(R.string.save)) }
+                },
+                dismissButton = { SpringTextButton({ showRename = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
     }
 }
 
@@ -352,10 +362,10 @@ fun SessionNoteSheet(
     var worked by remember { mutableStateOf(existing?.worked) }
     var hrText by remember { mutableStateOf(existing?.heartRate?.toInt()?.toString().orEmpty()) }
 
-    DetailSheet(if (existing == null) "Add session note" else "Edit note", dismiss) {
-        ChoiceStrip(SessionNoteKind.entries, kind, { it.label }) { kind = it }
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 3)
-        Text("Intensity (Shulgin)", style = MaterialTheme.typography.labelLargeEmphasized)
+    DetailSheet(if (existing == null) stringResource(R.string.add_session_note) else stringResource(R.string.edit_note), dismiss) {
+        ChoiceStrip(SessionNoteKind.entries, kind, { stringResource(it.labelRes) }) { kind = it }
+        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.note)) }, minLines = 3)
+        Text(stringResource(R.string.intensity_shulgin), style = MaterialTheme.typography.labelLargeEmphasized)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("±", "+", "++", "+++", "++++").forEachIndexed { idx, lbl ->
                 SpringFilterChip(
@@ -366,16 +376,16 @@ fun SessionNoteSheet(
                 )
             }
         }
-        RatingSlider("Mood", mood) { mood = it }
-        RatingSlider("Energy", energy) { energy = it }
-        RatingSlider("Social", social) { social = it }
-        Text("Did it work?", style = MaterialTheme.typography.labelLargeEmphasized)
+        RatingSlider(stringResource(R.string.mood), mood) { mood = it }
+        RatingSlider(stringResource(R.string.energy), energy) { energy = it }
+        RatingSlider(stringResource(R.string.social), social) { social = it }
+        Text(stringResource(R.string.did_work), style = MaterialTheme.typography.labelLargeEmphasized)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(-1 to "Less", 0 to "About right", 1 to "More").forEach { (v, lbl) ->
+            listOf(-1 to stringResource(R.string.less), 0 to stringResource(R.string.about_right), 1 to stringResource(R.string.more)).forEach { (v, lbl) ->
                 SpringFilterChip(worked == v, { worked = if (worked == v) null else v }, { Text(lbl) })
             }
         }
-        OutlinedTextField(hrText, { hrText = it.filter { c -> c.isDigit() } }, Modifier.fillMaxWidth(), label = { Text("Heart rate (bpm, optional)") }, singleLine = true)
+        OutlinedTextField(hrText, { hrText = it.filter { c -> c.isDigit() } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.heart_rate_optional)) }, singleLine = true)
         SpringButton(
             onClick = {
                 onSave(
@@ -396,10 +406,10 @@ fun SessionNoteSheet(
                 )
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) { Text("Save note") }
+        ) { Text(stringResource(R.string.save_note)) }
         if (onDelete != null) {
             SpringTextButton(onDelete, modifier = Modifier.fillMaxWidth()) {
-                Text("Delete note", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.delete_note), color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -423,7 +433,7 @@ fun EntryDetailScreen(
     var isUnknown by rememberSaveable(entry.id) { mutableStateOf(entry.isUnknownDose) }
     var meal by rememberSaveable(entry.id) { mutableStateOf(entry.meal) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var timestampMs by rememberSaveable(entry.id, entry.timestampMs) { mutableLongStateOf(entry.timestampMs) }
+    var timestampMs by rememberSaveable(entry.id) { mutableLongStateOf(entry.timestampMs) }
     val amount = if (isUnknown) 0.0 else parseDraftAmount(amountText)
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -434,9 +444,9 @@ fun EntryDetailScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    SpringIconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                     Text(entry.displayTitle, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmallEmphasized)
-                    SpringTextButton({ onOpenSubstance(entry.substance) }) { Text("Info") }
+                    SpringTextButton({ onOpenSubstance(entry.substance) }) { Text(stringResource(R.string.info)) }
                 }
                 if (entry.isSustenanceCaffeine && !entry.productName.isNullOrBlank()) {
                     Text(entry.productName, style = MaterialTheme.typography.bodyMedium,
@@ -454,14 +464,14 @@ fun EntryDetailScreen(
                         enabled = !isUnknown,
                         isError = amount == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        label = { Text("Amount") },
+                        label = { Text(stringResource(R.string.amount)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = unit,
                         onValueChange = { unit = it },
-                        label = { Text("Unit") },
+                        label = { Text(stringResource(R.string.unit)) },
                         singleLine = true,
                         modifier = Modifier.width(100.dp),
                     )
@@ -469,27 +479,27 @@ fun EntryDetailScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SpringFilterChip(isApprox, { isApprox = !isApprox }, { Text("Approximate") })
-                    SpringFilterChip(isUnknown, { isUnknown = !isUnknown }, { Text("Unknown amount") })
+                    SpringFilterChip(isApprox, { isApprox = !isApprox }, { Text(stringResource(R.string.approximate)) })
+                    SpringFilterChip(isUnknown, { isUnknown = !isUnknown }, { Text(stringResource(R.string.unknown_amount)) })
                 }
             }
             item {
-                Text("Route", style = MaterialTheme.typography.titleSmallEmphasized)
+                Text(stringResource(R.string.route), style = MaterialTheme.typography.titleSmallEmphasized)
                 FlowRowCompat(RouteOfAdministration.entries) { r ->
-                    SpringFilterChip(route == r, { route = r }, { Text(r.shortName) })
+                    SpringFilterChip(route == r, { route = r }, { Text(stringResource(r.labelRes)) })
                 }
             }
             if (route == RouteOfAdministration.ORAL) {
                 item {
-                    Text("Meal state", style = MaterialTheme.typography.titleSmallEmphasized)
+                    Text(stringResource(R.string.meal_state), style = MaterialTheme.typography.titleSmallEmphasized)
                     MealChips(meal) { meal = it }
                 }
             }
             item {
-                OutlinedTextField(tagsText, { tagsText = it }, Modifier.fillMaxWidth(), label = { Text("Tags (comma separated)") }, singleLine = true)
+                OutlinedTextField(tagsText, { tagsText = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.tags_hint)) }, singleLine = true)
             }
             item {
-                OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2)
+                OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.notes)) }, minLines = 2)
             }
             item {
                 SpringButton(
@@ -511,11 +521,11 @@ fun EntryDetailScreen(
                     },
                     enabled = amount != null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                ) { Text("Save changes") }
+                ) { Text(stringResource(R.string.save_changes)) }
             }
             item {
                 SpringTextButton({ confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Delete entry", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.delete_entry), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -533,7 +543,7 @@ fun EntryDetailScreen(
 internal fun MealChips(meal: MealState?, onChange: (MealState?) -> Unit) {
     FlowRowCompat(MealState.entries) { choice ->
         val selected = meal == choice
-        SpringFilterChip(selected, { onChange(if (selected) null else choice) }, { Text(choice.displayName) })
+        SpringFilterChip(selected, { onChange(if (selected) null else choice) }, { Text(stringResource(choice.labelRes)) })
     }
 }
 

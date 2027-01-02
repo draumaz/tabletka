@@ -1,0 +1,24 @@
+<resources>
+    <string name="recent_entries">Recently logged</string>
+    <string name="routine_summary">Routine · %1$s</string>
+    <string name="combo_summary">Combo: %1$s</string>
+    <string name="no_matches">No matches</string>
+    <string name="create_substance">Create custom substance \"%1$s\"</string>
+    <string name="remove">Remove</string>
+    <string name="decrease">Decrease</string>
+    <string name="increase">Increase</string>
+    <string name="dose_unit">Dose (%1$s)</string>
+    <string name="approx">Approx ~</string>
+    <string name="unknown">Unknown</string>
+    <string name="abv_ml">ABV × mL</string>
+    <string name="abv">ABV %</string>
+    <string name="apply">Apply</string>
+    <string name="note_optional">Note (optional)</string>
+    <string name="when_entry">When</string>
+    <string name="now">Now</string>
+    <string name="less_minutes">-%1$dm</string>
+    <string name="meal">Meal</string>
+    <string name="tags_hint">Tags (comma separated)</string>
+    <string name="save_entry">Save entry</string>
+    <string name="unknown_amount">Unknown amount</string>
+</resources>

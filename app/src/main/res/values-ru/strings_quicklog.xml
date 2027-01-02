@@ -1,0 +1,24 @@
+<resources>
+    <string name="recent_entries">Недавние записи</string>
+    <string name="routine_summary">Схема · %1$s</string>
+    <string name="combo_summary">Состав: %1$s</string>
+    <string name="no_matches">Совпадений нет</string>
+    <string name="create_substance">Создать вещество «%1$s»</string>
+    <string name="remove">Убрать</string>
+    <string name="decrease">Уменьшить</string>
+    <string name="increase">Увеличить</string>
+    <string name="dose_unit">Доза (%1$s)</string>
+    <string name="approx">Примерно ~</string>
+    <string name="unknown">Неизвестно</string>
+    <string name="abv_ml">Крепость × мл</string>
+    <string name="abv">Крепость %</string>
+    <string name="apply">Применить</string>
+    <string name="note_optional">Заметка (необязательно)</string>
+    <string name="when_entry">Когда</string>
+    <string name="now">Сейчас</string>
+    <string name="less_minutes">−%1$d мин</string>
+    <string name="meal">Приём пищи</string>
+    <string name="tags_hint">Метки через запятую</string>
+    <string name="save_entry">Сохранить запись</string>
+    <string name="unknown_amount">Количество неизвестно</string>
+</resources>

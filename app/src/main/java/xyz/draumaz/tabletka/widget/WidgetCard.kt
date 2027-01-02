@@ -29,6 +29,7 @@ import xyz.draumaz.tabletka.MainActivity
 import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.design.Mode
+import xyz.draumaz.tabletka.design.labelRes
 import xyz.draumaz.tabletka.design.paletteScheme
 import xyz.draumaz.tabletka.domain.SubstanceCategory
 import xyz.draumaz.tabletka.domain.doseFormatted
@@ -103,11 +104,13 @@ internal class WidgetCard(private val context: Context, private val state: Journ
 
     private fun render(layout: WidgetLayout, sizes: Int) = RemoteViews(context.packageName, R.layout.widget_active_now).apply {
         setInt(R.id.widget_surface, "setColorFilter", colors.primaryContainer.toArgb())
+        setTextViewText(R.id.widget_title, context.getString(R.string.active_now))
         setTextColor(R.id.widget_title, ink)
         setOnClickPendingIntent(R.id.widget_card, open(if (graph == null) "journal" else "active"))
         // Hosts can reapply this layout in place. Reset every optional view, including on lock.
         setViewVisibility(R.id.widget_quick_log, if (state != null) View.VISIBLE else View.GONE)
         if (state != null) {
+            setContentDescription(R.id.widget_quick_log, context.getString(R.string.log_dose))
             setInt(R.id.widget_quick_log, "setColorFilter", ink)
             setOnClickPendingIntent(R.id.widget_quick_log, open("quicklog"))
         }
@@ -150,15 +153,15 @@ internal class WidgetCard(private val context: Context, private val state: Journ
         }
         val caption = graph.track?.let { track ->
             val clock = DateFormat.getTimeFormat(context)
-            "${track.line.label} estimated phases, " + track.phases.joinToString {
-                "${it.phase.label} ${clock.format(Date(it.startMs))}"
+            context.getString(R.string.chart_phases, track.line.label) + ", " + track.phases.joinToString {
+                "${context.getString(it.phase.labelRes)} ${clock.format(Date(it.startMs))}"
             }
         }
         setContentDescription(R.id.widget_graph, caption)
         for ((level, windows) in rows.take(layout.rows)) {
             val row = RemoteViews(context.packageName, R.layout.widget_active_entry)
             val color = colors.activeChartColor(Color(SubstanceColorEngine.argbFor(level.substance, category(level.substance))))
-            val phase = windows.phaseAt(now)?.phase?.label ?: context.getString(R.string.amount_only)
+            val phase = windows.phaseAt(now)?.phase?.let { context.getString(it.labelRes) } ?: context.getString(R.string.amount_only)
             row.setTextColor(R.id.widget_dot, color.toArgb())
             row.setTextColor(R.id.widget_name, ink)
             row.setTextColor(R.id.widget_phase, ink)

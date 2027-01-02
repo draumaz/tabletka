@@ -1,0 +1,54 @@
+<resources>
+    <plurals name="entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="interactions">
+        <item quantity="one">%1$d interaction alert</item>
+        <item quantity="other">%1$d interaction alerts</item>
+    </plurals>
+    <plurals name="save_entries">
+        <item quantity="one">Save %1$d entry</item>
+        <item quantity="other">Save %1$d entries</item>
+    </plurals>
+    <plurals name="muted_pairs">
+        <item quantity="one">%1$d muted pair</item>
+        <item quantity="other">%1$d muted pairs</item>
+    </plurals>
+    <plurals name="units_saved">
+        <item quantity="one">%1$d saved unit preset</item>
+        <item quantity="other">%1$d saved unit presets</item>
+    </plurals>
+    <plurals name="substances_count">
+        <item quantity="one">%1$d substance</item>
+        <item quantity="other">%1$d substances</item>
+    </plurals>
+    <plurals name="imported">
+        <item quantity="one">Imported %1$d entry (%2$s)</item>
+        <item quantity="other">Imported %1$d entries (%2$s)</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">Removed %1$d duplicate</item>
+        <item quantity="other">Removed %1$d duplicates</item>
+    </plurals>
+    <plurals name="entries_shifted">
+        <item quantity="one">Shifted %1$d entry by %2$dm</item>
+        <item quantity="other">Shifted %1$d entries by %2$dm</item>
+    </plurals>
+    <plurals name="entries_updated">
+        <item quantity="one">Updated %1$d entry</item>
+        <item quantity="other">Updated %1$d entries</item>
+    </plurals>
+    <plurals name="entries_converted">
+        <item quantity="one">Converted %1$d entry to %2$s</item>
+        <item quantity="other">Converted %1$d entries to %2$s</item>
+    </plurals>
+    <plurals name="delete_items_detail">
+        <item quantity="one">This removes %1$d selected entry from your journal.</item>
+        <item quantity="other">This removes the %1$d selected entries from your journal.</item>
+    </plurals>
+    <plurals name="confirm_delete_entries">
+        <item quantity="one">Delete %1$d entry?</item>
+        <item quantity="other">Delete %1$d entries?</item>
+    </plurals>
+</resources>

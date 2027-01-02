@@ -1,0 +1,28 @@
+<resources>
+    <string name="not_found">Not found</string>
+    <string name="no_substance">No catalog entry found for \"%1$s\".</string>
+    <string name="decrypt_backup">Decrypt backup</string>
+    <string name="backup_passphrase">Backup passphrase</string>
+    <string name="unlock_import">Unlock &amp; import</string>
+    <string name="session_failed">Couldn’t update this session. Please try again.</string>
+    <string name="export_saved">Export saved</string>
+    <string name="import_failed">Import failed. Check the file format and try again.</string>
+    <string name="decrypt_failed">Couldn’t open this backup. Check the file and passphrase.</string>
+    <string name="checkin_scheduled">Check-in scheduled in %1$dm</string>
+    <string name="muted_warning">Muted warning (manage in Settings)</string>
+    <string name="snapshot_saved">Recovery snapshot saved</string>
+    <string name="snapshot_restored">Restored snapshot</string>
+    <string name="journal_cleared">Journal cleared (snapshot saved)</string>
+    <string name="logged">Logged %1$s</string>
+    <string name="report_title">Tabletka Report</string>
+    <string name="session_title">Tabletka Session</string>
+    <string name="report_generated">Generated %1$s</string>
+    <string name="report_notice">Not medical advice. Models are population estimates.</string>
+    <string name="report_interactions">Interaction findings</string>
+    <string name="report_sessions">Sessions and logged doses</string>
+    <string name="format_encrypted">Encrypted backup</string>
+    <string name="format_legacy">Legacy Piru JSON</string>
+    <string name="format_table">CSV / TSV spreadsheet</string>
+    <string name="format_unknown">Unknown format</string>
+    <string name="format_psy">PsychonautWiki Journal</string>
+</resources>

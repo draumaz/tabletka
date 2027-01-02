@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import xyz.draumaz.tabletka.BuildConfig
+import xyz.draumaz.tabletka.R
 import java.io.IOException
 
 /** Activity-scoped, so rotation and the Android permission screen won't restart a download. */
@@ -37,7 +38,7 @@ internal class UpdateModel(application: Application) : AndroidViewModel(applicat
         private set
     var ready by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<Int?>(null)
         private set
 
     fun show() { open = true }
@@ -73,9 +74,9 @@ internal class UpdateModel(application: Application) : AndroidViewModel(applicat
                 throw e
             } catch (e: Exception) {
                 error = when (e) {
-                    is RateLimited -> RATE_LIMIT
-                    is IOException -> "Couldn’t reach GitHub. Check your connection and try again."
-                    else -> "Couldn’t read the latest release. You can view it on GitHub."
+                    is RateLimited -> R.string.update_rate_limit
+                    is IOException -> R.string.update_unreachable
+                    else -> R.string.update_read_error
                 }
             } finally {
                 checking = false
@@ -96,9 +97,9 @@ internal class UpdateModel(application: Application) : AndroidViewModel(applicat
                 throw e
             } catch (e: Exception) {
                 error = when (e) {
-                    is RateLimited -> RATE_LIMIT
-                    is InvalidUpdate -> "This APK didn’t pass the update checks. Nothing was installed."
-                    else -> "Download failed. Check your connection and free space, then try again."
+                    is RateLimited -> R.string.update_rate_limit
+                    is InvalidUpdate -> R.string.update_invalid
+                    else -> R.string.update_failed
                 }
             } finally {
                 progress = null
@@ -117,13 +118,10 @@ internal class UpdateModel(application: Application) : AndroidViewModel(applicat
             launch(installer.installIntent())
         } catch (_: IOException) {
             ready = false
-            error = "Android cleared the download. Download the update again."
+            error = R.string.update_cleared
         } catch (_: Exception) {
-            error = "Couldn’t open the Android installer. You can get the APK on GitHub."
+            error = R.string.update_cannot_install
         }
     }
 
-    private companion object {
-        const val RATE_LIMIT = "GitHub is limiting requests. Try again later."
-    }
 }

@@ -1,0 +1,26 @@
+<resources>
+    <string name="update_checking">Проверка GitHub…</string>
+    <string name="update_downloading">Загрузка · %1$d%%</string>
+    <string name="update_verifying">Проверка обновления…</string>
+    <string name="update_install_ready">Версия %1$s готова к установке</string>
+    <string name="update_available">Доступна Tabletka %1$s</string>
+    <string name="check_failed">Проверка не удалась</string>
+    <string name="no_release">Версии ещё не опубликованы</string>
+    <string name="current_release">Установлена последняя версия</string>
+    <string name="update_installed">Установлена версия %1$s · Проверено %2$s</string>
+    <string name="check_updates_hint">Поиск новых версий на GitHub. При проверке записи из журнала не отправляются.</string>
+    <string name="cancel_download">Отменить загрузку</string>
+    <string name="update_allow">Разрешите установку приложений из этого источника в настройках Android для Tabletka. Затем вернитесь для установки.</string>
+    <string name="update_allow_hint">Откройте в настройках Android раздел «Установка неизвестных приложений» для Tabletka.</string>
+    <string name="update_settings">Настройки Android</string>
+    <string name="install_update">Установить обновление</string>
+    <string name="download_update">Скачать · %1$s</string>
+    <string name="no_compatible_apk">Для этой версии нет совместимого APK. Подробности на GitHub.</string>
+    <string name="check_now">Проверить</string>
+    <string name="release_notes">Что нового</string>
+    <string name="auto_updates">Автоматическая проверка</string>
+    <string name="auto_updates_hint">Проверять GitHub при запуске Tabletka, но не чаще раза в 6 часов. Вы сами решаете, когда скачивать.</string>
+    <string name="check_again">Проверить ещё раз</string>
+    <string name="update_no_browser">Не удалось открыть GitHub на этом устройстве.</string>
+    <string name="github_releases">Версии на GitHub</string>
+</resources>

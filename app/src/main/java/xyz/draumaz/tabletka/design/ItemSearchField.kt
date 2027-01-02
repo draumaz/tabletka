@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 
 /** Read both locals inside the window that owns the field, including modal sheets. */
 @Composable
@@ -37,7 +39,7 @@ internal fun rememberFinishTyping(): () -> Unit {
 @Composable
 internal fun ItemSearchField(
     query: String, onChange: (String) -> Unit,
-    placeholder: String = "Name, brand or alias",
+    placeholder: String = stringResource(R.string.item_search_hint),
     source: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val finishTyping = rememberFinishTyping()
@@ -71,7 +73,7 @@ internal fun ItemSearchField(
                     exit = scaleOut(motion.fastSpatialSpec(), 0.6f) + fadeOut(motion.fastEffectsSpec()),
                 ) {
                     SpringIconButton({ onChange("") }, enabled = query.isNotEmpty()) {
-                        Icon(Icons.Rounded.Close, "Clear")
+                        Icon(Icons.Rounded.Close, stringResource(R.string.clear))
                     }
                 }
             }

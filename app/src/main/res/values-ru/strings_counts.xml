@@ -1,0 +1,80 @@
+<resources>
+    <plurals name="entries">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записей</item>
+    </plurals>
+    <plurals name="interactions">
+        <item quantity="one">%1$d предупреждение о сочетаниях</item>
+        <item quantity="few">%1$d предупреждения о сочетаниях</item>
+        <item quantity="many">%1$d предупреждений о сочетаниях</item>
+        <item quantity="other">%1$d предупреждений о сочетаниях</item>
+    </plurals>
+    <plurals name="save_entries">
+        <item quantity="one">Сохранить %1$d запись</item>
+        <item quantity="few">Сохранить %1$d записи</item>
+        <item quantity="many">Сохранить %1$d записей</item>
+        <item quantity="other">Сохранить %1$d записей</item>
+    </plurals>
+    <plurals name="muted_pairs">
+        <item quantity="one">Скрыта %1$d пара</item>
+        <item quantity="few">Скрыты %1$d пары</item>
+        <item quantity="many">Скрыто %1$d пар</item>
+        <item quantity="other">Скрыто %1$d пар</item>
+    </plurals>
+    <plurals name="units_saved">
+        <item quantity="one">%1$d сохранённая единица</item>
+        <item quantity="few">%1$d сохранённые единицы</item>
+        <item quantity="many">%1$d сохранённых единиц</item>
+        <item quantity="other">%1$d сохранённых единиц</item>
+    </plurals>
+    <plurals name="substances_count">
+        <item quantity="one">%1$d вещество</item>
+        <item quantity="few">%1$d вещества</item>
+        <item quantity="many">%1$d веществ</item>
+        <item quantity="other">%1$d веществ</item>
+    </plurals>
+    <plurals name="imported">
+        <item quantity="one">Импортирована %1$d запись (%2$s)</item>
+        <item quantity="few">Импортированы %1$d записи (%2$s)</item>
+        <item quantity="many">Импортировано %1$d записей (%2$s)</item>
+        <item quantity="other">Импортировано %1$d записей (%2$s)</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">Удалён %1$d повтор</item>
+        <item quantity="few">Удалены %1$d повтора</item>
+        <item quantity="many">Удалено %1$d повторов</item>
+        <item quantity="other">Удалено %1$d повторов</item>
+    </plurals>
+    <plurals name="entries_shifted">
+        <item quantity="one">Время %1$d записи изменено на %2$d мин</item>
+        <item quantity="few">Время %1$d записей изменено на %2$d мин</item>
+        <item quantity="many">Время %1$d записей изменено на %2$d мин</item>
+        <item quantity="other">Время %1$d записей изменено на %2$d мин</item>
+    </plurals>
+    <plurals name="entries_updated">
+        <item quantity="one">Обновлена %1$d запись</item>
+        <item quantity="few">Обновлены %1$d записи</item>
+        <item quantity="many">Обновлено %1$d записей</item>
+        <item quantity="other">Обновлено %1$d записей</item>
+    </plurals>
+    <plurals name="entries_converted">
+        <item quantity="one">%1$d запись переведена в %2$s</item>
+        <item quantity="few">%1$d записи переведены в %2$s</item>
+        <item quantity="many">%1$d записей переведено в %2$s</item>
+        <item quantity="other">%1$d записей переведено в %2$s</item>
+    </plurals>
+    <plurals name="delete_items_detail">
+        <item quantity="one">Из журнала будет удалена %1$d выбранная запись.</item>
+        <item quantity="few">Из журнала будут удалены %1$d выбранные записи.</item>
+        <item quantity="many">Из журнала будет удалено %1$d выбранных записей.</item>
+        <item quantity="other">Из журнала будет удалено %1$d выбранных записей.</item>
+    </plurals>
+    <plurals name="confirm_delete_entries">
+        <item quantity="one">Удалить %1$d запись?</item>
+        <item quantity="few">Удалить %1$d записи?</item>
+        <item quantity="many">Удалить %1$d записей?</item>
+        <item quantity="other">Удалить %1$d записей?</item>
+    </plurals>
+</resources>

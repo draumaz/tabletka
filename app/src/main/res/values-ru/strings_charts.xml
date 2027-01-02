@@ -1,0 +1,36 @@
+<resources>
+    <string name="tick_start">Начало сеанса</string>
+    <string name="tick_dose">Приём</string>
+    <string name="tick_dose_end">Конец приёма</string>
+    <string name="tick_end">Конец графика</string>
+    <string name="tick_phase">Фаза эффекта</string>
+    <string name="tick_time">Время</string>
+    <string name="chart_overview">%1$s с %2$s, прогнозируемое окончание в %3$s</string>
+    <string name="chart_phases">Расчётные фазы для %1$s</string>
+    <string name="chart_phase">%1$s, расчётная фаза — %2$s</string>
+    <string name="chart_timeline">Ход сеанса</string>
+    <string name="chart_stats">По модели настроение — %1$s, внимание — %2$s, самочувствие — %3$s, изменение пульса — %4$s</string>
+    <string name="next_marker">Следующая метка</string>
+    <string name="percent_peak">%1$d%% от пика</string>
+    <string name="effect_comedown">Спад</string>
+    <string name="effect_baseline">Обычное</string>
+    <string name="effect_mild">Немного лучше</string>
+    <string name="effect_good">Хорошее</string>
+    <string name="effect_euphoric">Эйфория</string>
+    <string name="effect_exhausted">Истощение</string>
+    <string name="effect_foggy">Рассеянное</string>
+    <string name="effect_light">Лёгкое</string>
+    <string name="effect_clear">Ясное</string>
+    <string name="effect_driven">Сосредоточенность</string>
+    <string name="effect_calm">Спокойное</string>
+    <string name="effect_active">Активное</string>
+    <string name="effect_elevated">Повышенная нагрузка</string>
+    <string name="effect_strained">Напряжение</string>
+    <string name="range_source">Единица: %1$s · Источник: %2$s</string>
+    <string name="phase_after_short">После</string>
+    <string name="short_days">%1$s д</string>
+    <string name="short_hours">%1$s ч</string>
+    <string name="short_minutes">%1$d мин</string>
+    <string name="chart_estimates">Оценки</string>
+    <string name="bac_estimate">Алкоголь в крови %1$.3f</string>
+</resources>

@@ -143,7 +143,13 @@ object JsonCodec {
             return v
         }
 
+        private var depth = 0
         private fun parseValue(): JsonValue {
+            require(++depth <= 100) { "JSON nested too deeply" }
+            return readValue().also { depth-- }
+        }
+
+        private fun readValue(): JsonValue {
             skipWs()
             if (pos >= s.length) throw IllegalArgumentException("Unexpected end of JSON input")
             return when (val ch = s[pos]) {

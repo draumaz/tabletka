@@ -153,6 +153,9 @@ class QuickLogTest {
             listOf(first, evening, second))
         assertEquals(QuickMatches(""), search("  "))
         assertEquals(listOf("Morning" to listOf(first, second)), search("MORN").routines)
+        val localized = quickMatches("УТРО", listOf(caffeine), LibraryMode.STANDARD, products,
+            listOf(first, evening, second), mapOf("Morning" to "Утро"))
+        assertEquals(search("MORN").routines, localized.routines)
         assertTrue(search("Caffeine").routines.isEmpty())
         assertEquals(listOf(caffeine), search("Caffeine").substances)
     }

@@ -41,6 +41,7 @@ import xyz.draumaz.tabletka.design.CurvePadding
 import xyz.draumaz.tabletka.design.cardAction
 import xyz.draumaz.tabletka.design.chartX
 import xyz.draumaz.tabletka.design.curveY
+import xyz.draumaz.tabletka.design.labelRes
 import xyz.draumaz.tabletka.domain.DosePhase
 import xyz.draumaz.tabletka.engine.DoseProjection
 import xyz.draumaz.tabletka.engine.PhaseWindow
@@ -223,7 +224,7 @@ internal fun PhaseControls(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(window.phase.icon, null, Modifier.size(15.dp), tint = ink)
-                            Text(window.phase.label, style = type.labelSmallEmphasized, color = ink)
+                            Text(stringResource(window.phase.labelRes), style = type.labelSmallEmphasized, color = ink)
                         }
                         Text(time, style = digits, color = if (selectedPhase) ink else colors.onSurfaceVariant)
                     }

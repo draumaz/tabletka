@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -45,6 +46,8 @@ import xyz.draumaz.tabletka.features.journal.FlowRowCompat
 import xyz.draumaz.tabletka.features.tools.ToolFrame
 import xyz.draumaz.tabletka.updates.DEFAULT_AUTOMATIC_CHECKS
 import xyz.draumaz.tabletka.updates.UpdateModel
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun PaletteSheet(selected: Palette, dismiss: () -> Unit, choose: (Palette) -> Unit) {
@@ -173,54 +176,56 @@ internal fun PageScope.SettingsPage(
             PageTitle(stringResource(R.string.settings))
             SectionTitle(stringResource(R.string.appearance))
             ChoiceStrip(Mode.entries, prefs.mode, { stringResource(it.label) }) { change(prefs.copy(mode = it)) }
-            Group({
-                ActionRow(stringResource(R.string.palette), stringResource(prefs.palette.label), Icons.Rounded.Palette) {
-                    paletteOpen = true
-                }
-            })
+            Group(
+                { ActionRow(stringResource(R.string.palette), stringResource(prefs.palette.label), Icons.Rounded.Palette) { paletteOpen = true } },
+                { LanguageRow() },
+            )
             SectionTitle(stringResource(R.string.feedback))
             Group(
                 { SwitchRow(stringResource(R.string.motion), stringResource(R.string.motion_hint), Icons.Rounded.Animation, prefs.ambient, Tone.Secondary) { change(prefs.copy(ambient = it)) } },
                 { SwitchRow(stringResource(R.string.haptics), stringResource(R.string.haptics_hint), Icons.Rounded.Vibration, prefs.haptics, Tone.Tertiary) { change(prefs.copy(haptics = it)) } },
             )
             if (journalState != null && onUpdateProfile != null) {
-                SectionTitle("Catalog & display")
+                SectionTitle(stringResource(R.string.catalog_display))
                 val p = journalState.profile
-                ChoiceStrip(LibraryMode.entries, p.libraryMode, { it.label }) { onUpdateProfile(p.copy(libraryMode = it)) }
+                ChoiceStrip(LibraryMode.entries, p.libraryMode, { stringResource(it.labelRes) }) { onUpdateProfile(p.copy(libraryMode = it)) }
                 Group(
-                    { SwitchRow("Detailed pharmacology", "Expand PK & binding sections by default", Icons.Rounded.Science, p.disclosureTier == DisclosureTier.DETAILED, Tone.Primary) { onUpdateProfile(p.copy(disclosureTier = if (it) DisclosureTier.DETAILED else DisclosureTier.SIMPLE)) } },
-                    { ActionRow("Source priority", p.sourcePriority.take(3).joinToString(" › "), Icons.AutoMirrored.Rounded.Sort, Tone.Secondary) { sourcesOpen = true } },
-                    { ActionRow("Navigation tabs", p.pinnedTabs.mapNotNull(tabLabels::get).joinToString(", "), Icons.Rounded.ViewCarousel, Tone.Tertiary) { tabsOpen = true } },
+                    { SwitchRow(stringResource(R.string.detailed_pharmacology), stringResource(R.string.detailed_pharmacology_hint), Icons.Rounded.Science, p.disclosureTier == DisclosureTier.DETAILED, Tone.Primary) { onUpdateProfile(p.copy(disclosureTier = if (it) DisclosureTier.DETAILED else DisclosureTier.SIMPLE)) } },
+                    { ActionRow(stringResource(R.string.source_priority), p.sourcePriority.take(3).joinToString(" › "), Icons.AutoMirrored.Rounded.Sort, Tone.Secondary) { sourcesOpen = true } },
+                    { ActionRow(stringResource(R.string.navigation_tabs), p.pinnedTabs.mapNotNull(tabLabels::get).joinToString(", "), Icons.Rounded.ViewCarousel, Tone.Tertiary) { tabsOpen = true } },
                 )
             }
         },
         second = {
             if (journalState != null && onUpdateProfile != null) {
                 val p = journalState.profile
-                SectionTitle("Journal & models")
+                SectionTitle(stringResource(R.string.journal_models))
                 Group(
-                    { ActionRow("Your body", "${p.bodyWeightKg.doseFormatted()} kg · Sleep ${"%02d:00".format(p.bedtimeMinutes / 60)}", Icons.Rounded.AccessibilityNew, Tone.Primary) { bodyOpen = true } },
-                    { SwitchRow("Split days at noon", "Show AM/PM halves in adherence calendar", Icons.Rounded.CalendarViewDay, p.splitDaysAtNoon, Tone.Secondary) { onUpdateProfile(p.copy(splitDaysAtNoon = it)) } },
-                    { SwitchRow("Mild interaction alerts", "Show caution-level warnings in Quick Log", Icons.Rounded.Info, p.warnOnMildActive, Tone.Tertiary) { onUpdateProfile(p.copy(warnOnMildActive = it)) } },
+                    { ActionRow(stringResource(R.string.your_body), stringResource(R.string.your_body_detail, p.bodyWeightKg.doseFormatted(), "%02d:00".format(p.bedtimeMinutes / 60)), Icons.Rounded.AccessibilityNew, Tone.Primary) { bodyOpen = true } },
+                    { SwitchRow(stringResource(R.string.split_days), stringResource(R.string.split_days_hint), Icons.Rounded.CalendarViewDay, p.splitDaysAtNoon, Tone.Secondary) { onUpdateProfile(p.copy(splitDaysAtNoon = it)) } },
+                    { SwitchRow(stringResource(R.string.mild_alerts), stringResource(R.string.mild_alerts_hint), Icons.Rounded.Info, p.warnOnMildActive, Tone.Tertiary) { onUpdateProfile(p.copy(warnOnMildActive = it)) } },
                     *if (p.mutedInteractionPairs.isNotEmpty()) {
                         arrayOf<@Composable () -> Unit>({
                             ActionRow(
-                                "Muted interaction warnings",
-                                "${p.mutedInteractionPairs.size} muted ${if (p.mutedInteractionPairs.size == 1) "pair" else "pairs"}",
+                                stringResource(R.string.muted_interactions),
+                                pluralStringResource(R.plurals.muted_pairs, p.mutedInteractionPairs.size, p.mutedInteractionPairs.size),
                                 Icons.Rounded.NotificationsOff,
                                 Tone.Primary,
                             ) { mutedOpen = true }
                         })
                     } else emptyArray(),
                 )
-                SectionTitle("Data & privacy")
+                SectionTitle(stringResource(R.string.privacy_data))
                 Group(
-                    { ActionRow("Notifications", if (journalState.notificationPrefs.masterEnabled) "Enabled" else "Paused", Icons.Rounded.Notifications, Tone.Primary) { notifOpen = true } },
-                    { ActionRow("Privacy, lock & profiles", if (profileManager?.isLockEnabled == true) "Passcode enabled" else "Unlocked", Icons.Rounded.Lock, Tone.Secondary) { privacyOpen = true } },
+                    *if (journalState.activeProfile.isOwner && !journalState.isDecoyActive) {
+                        arrayOf<@Composable () -> Unit>({ SyncRow() })
+                    } else emptyArray(),
+                    { ActionRow(stringResource(R.string.notifications), if (journalState.notificationPrefs.masterEnabled) stringResource(R.string.enabled) else stringResource(R.string.paused), Icons.Rounded.Notifications, Tone.Primary) { notifOpen = true } },
+                    { ActionRow(stringResource(R.string.privacy_profiles), if (profileManager?.isLockEnabled == true) stringResource(R.string.passcode_enabled) else stringResource(R.string.unlocked), Icons.Rounded.Lock, Tone.Secondary) { privacyOpen = true } },
                     {
                         val count = journalState.doses.size
                         ActionRow(
-                            "Backup, import & cleanup", pluralStringResource(R.plurals.entries_on_device, count, count),
+                            stringResource(R.string.backup_cleanup), pluralStringResource(R.plurals.entries_on_device, count, count),
                             Icons.Rounded.Storage, Tone.Tertiary,
                         ) { onOpenDataStorage?.invoke() }
                     },
@@ -229,12 +234,12 @@ internal fun PageScope.SettingsPage(
             if (updates != null) {
                 Group({
                     val detail = when {
-                        updates.ready -> "Ready to install"
-                        updates.progress != null -> "Downloading update"
-                        updates.available != null -> "Version ${updates.available?.version} available"
-                        else -> "Version ${BuildConfig.VERSION_NAME} · Check GitHub"
+                        updates.ready -> stringResource(R.string.ready_install)
+                        updates.progress != null -> stringResource(R.string.downloading)
+                        updates.available != null -> stringResource(R.string.version_available, updates.available?.version.orEmpty())
+                        else -> stringResource(R.string.version_check, BuildConfig.VERSION_NAME)
                     }
-                    ActionRow("App updates", detail, Icons.Rounded.SystemUpdate, Tone.Primary, updates::show)
+                    ActionRow(stringResource(R.string.app_updates), detail, Icons.Rounded.SystemUpdate, Tone.Primary, updates::show)
                 })
             }
             SpringFilledTonalButton(
@@ -273,18 +278,18 @@ internal fun PageScope.SettingsPage(
         var grapefruit by remember { mutableStateOf(p.grapefruitLoggingEnabled) }
         var aldh2 by remember { mutableStateOf(p.aldh2Deficient) }
         var cyp2d6 by remember { mutableStateOf(p.cyp2d6) }
-        DetailSheet("Your body & clock", { bodyOpen = false }) {
-            OutlinedTextField(wt, { wt = it }, Modifier.fillMaxWidth(), label = { Text("Body weight (kg)") }, singleLine = true)
+        DetailSheet(stringResource(R.string.body_clock), { bodyOpen = false }) {
+            OutlinedTextField(wt, { wt = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.body_weight)) }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(bedH, { bedH = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Bedtime hour") }, singleLine = true)
-                OutlinedTextField(wakeH, { wakeH = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Wake hour") }, singleLine = true)
-                OutlinedTextField(dayStart, { dayStart = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Day starts") }, singleLine = true)
+                OutlinedTextField(bedH, { bedH = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text(stringResource(R.string.bedtime)) }, singleLine = true)
+                OutlinedTextField(wakeH, { wakeH = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text(stringResource(R.string.wake_hour)) }, singleLine = true)
+                OutlinedTextField(dayStart, { dayStart = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text(stringResource(R.string.day_start)) }, singleLine = true)
             }
-            SpringFilterChip(grapefruit, { grapefruit = !grapefruit }, { Text("Show grapefruit toggle") })
-            SpringFilterChip(aldh2, { aldh2 = !aldh2 }, { Text("ALDH2 deficiency") })
-            Text("CYP2D6 phenotype (display only)", style = MaterialTheme.typography.labelLargeEmphasized)
+            SpringFilterChip(grapefruit, { grapefruit = !grapefruit }, { Text(stringResource(R.string.grapefruit_toggle)) })
+            SpringFilterChip(aldh2, { aldh2 = !aldh2 }, { Text(stringResource(R.string.aldh2)) })
+            Text(stringResource(R.string.phenotype), style = MaterialTheme.typography.labelLargeEmphasized)
             FlowRowCompat(CypPhenotype.entries) { ph ->
-                SpringFilterChip(cyp2d6 == ph, { cyp2d6 = ph }, { Text(ph.label) })
+                SpringFilterChip(cyp2d6 == ph, { cyp2d6 = ph }, { Text(stringResource(ph.labelRes)) })
             }
             SpringButton({
                 onUpdateProfile(
@@ -299,23 +304,23 @@ internal fun PageScope.SettingsPage(
                     )
                 )
                 bodyOpen = false
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Save") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.save)) }
         }
     }
 
     if (sourcesOpen && journalState != null && onUpdateProfile != null) {
         val order = remember { mutableStateListOf(*journalState.profile.sourcePriority.toTypedArray()) }
-        DetailSheet("Source priority", { sourcesOpen = false }) {
-            Text("First source with a value wins dose ranges and durations.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DetailSheet(stringResource(R.string.source_priority), { sourcesOpen = false }) {
+            Text(stringResource(R.string.source_priority_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             order.forEachIndexed { idx, src ->
                 Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, order.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${idx + 1}. $src", Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
                         SpringIconButton({ if (idx > 0) { val tmp = order[idx - 1]; order[idx - 1] = order[idx]; order[idx] = tmp } }, enabled = idx > 0) {
-                            Icon(Icons.Rounded.KeyboardArrowUp, "Move up")
+                            Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up))
                         }
                         SpringIconButton({ if (idx < order.lastIndex) { val tmp = order[idx + 1]; order[idx + 1] = order[idx]; order[idx] = tmp } }, enabled = idx < order.lastIndex) {
-                            Icon(Icons.Rounded.KeyboardArrowDown, "Move down")
+                            Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down))
                         }
                     }
                 }
@@ -323,14 +328,14 @@ internal fun PageScope.SettingsPage(
             SpringButton({
                 onUpdateProfile(journalState.profile.copy(sourcePriority = order.toList()))
                 sourcesOpen = false
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Save order") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.save_order)) }
         }
     }
 
     if (tabsOpen && journalState != null && onUpdateProfile != null) {
         val selected = remember { mutableStateListOf(*journalState.profile.pinnedTabs.toTypedArray()) }
-        DetailSheet("Navigation tabs", { tabsOpen = false }) {
-            Text("Choose 2 to 5 tabs for the floating pill.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DetailSheet(stringResource(R.string.navigation_tabs), { tabsOpen = false }) {
+            Text(stringResource(R.string.navigation_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             tabLabels.forEach { (key, lbl) ->
                 val isOn = key in selected
                 SpringFilterChip(
@@ -345,23 +350,23 @@ internal fun PageScope.SettingsPage(
             SpringButton({
                 onUpdateProfile(journalState.profile.copy(pinnedTabs = selected.toList()))
                 tabsOpen = false
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Apply tabs") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.apply_tabs)) }
         }
     }
 
     if (mutedOpen && journalState != null && onUpdateProfile != null) {
         val p = journalState.profile
         val pairs = p.mutedInteractionPairs.sorted()
-        DetailSheet("Muted interaction warnings", { mutedOpen = false }) {
+        DetailSheet(stringResource(R.string.muted_interactions), { mutedOpen = false }) {
             if (pairs.isEmpty()) {
-                Text("No muted interaction pairs.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.no_muted), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 pairs.forEachIndexed { idx, key ->
                     Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, pairs.size), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(key.replace("|", " + "), Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
                             SpringTextButton({ onUpdateProfile(p.copy(mutedInteractionPairs = p.mutedInteractionPairs - key)) }) {
-                                Text("Unmute")
+                                Text(stringResource(R.string.unmute))
                             }
                         }
                     }
@@ -369,7 +374,7 @@ internal fun PageScope.SettingsPage(
                 SpringOutlinedButton(
                     onClick = { onUpdateProfile(p.copy(mutedInteractionPairs = emptySet())); mutedOpen = false },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Unmute all") }
+                ) { Text(stringResource(R.string.unmute_all)) }
             }
         }
     }
@@ -377,7 +382,7 @@ internal fun PageScope.SettingsPage(
     if (notifOpen && journalState != null && onUpdateNotifications != null) {
         val n = journalState.notificationPrefs
         val context = LocalContext.current
-        DetailSheet("Notifications", { notifOpen = false }) {
+        DetailSheet(stringResource(R.string.notifications), { notifOpen = false }) {
             if (context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == false) {
                 TextButton(onClick = {
                     context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -386,13 +391,13 @@ internal fun PageScope.SettingsPage(
                 }) { Text(stringResource(R.string.allow_notifications)) }
             }
             Group(
-                { SwitchRow("Enable notifications", "Master switch for all alerts", Icons.Rounded.Notifications, n.masterEnabled, Tone.Primary) { onUpdateNotifications(n.copy(masterEnabled = it)) } },
-                { SwitchRow("Medication reminders", "Daily routine alerts", Icons.Rounded.Medication, n.routineEnabled, Tone.Secondary) { onUpdateNotifications(n.copy(routineEnabled = it)) } },
-                { SwitchRow("Session check-ins", "Prompt for observations", Icons.AutoMirrored.Rounded.NoteAdd, n.checkInEnabled, Tone.Tertiary) { onUpdateNotifications(n.copy(checkInEnabled = it)) } },
-                { SwitchRow("Low stock alerts", "Notify once when below threshold", Icons.Rounded.Inventory2, n.inventoryEnabled, Tone.Primary) { onUpdateNotifications(n.copy(inventoryEnabled = it)) } },
-                { SwitchRow("Quiet hours (23:00–07:00)", "Silence check-ins overnight", Icons.Rounded.Bedtime, n.quietHoursEnabled, Tone.Secondary) { onUpdateNotifications(n.copy(quietHoursEnabled = it)) } },
-                { SwitchRow("Hide names in reminders", "Generic \"Time for your dose\" text", Icons.Rounded.VisibilityOff, n.hideReminderNames, Tone.Tertiary) { onUpdateNotifications(n.copy(hideReminderNames = it)) } },
-                { SwitchRow("Hide all details", "Show only \"Tabletka · Reminder\"", Icons.Rounded.PrivacyTip, n.hideDetails, Tone.Primary) { onUpdateNotifications(n.copy(hideDetails = it)) } },
+                { SwitchRow(stringResource(R.string.enable_notifications), stringResource(R.string.enable_notifications_hint), Icons.Rounded.Notifications, n.masterEnabled, Tone.Primary) { onUpdateNotifications(n.copy(masterEnabled = it)) } },
+                { SwitchRow(stringResource(R.string.med_reminders), stringResource(R.string.routine_alerts), Icons.Rounded.Medication, n.routineEnabled, Tone.Secondary) { onUpdateNotifications(n.copy(routineEnabled = it)) } },
+                { SwitchRow(stringResource(R.string.session_checkins), stringResource(R.string.session_checkins_hint), Icons.AutoMirrored.Rounded.NoteAdd, n.checkInEnabled, Tone.Tertiary) { onUpdateNotifications(n.copy(checkInEnabled = it)) } },
+                { SwitchRow(stringResource(R.string.low_stock), stringResource(R.string.low_stock_hint), Icons.Rounded.Inventory2, n.inventoryEnabled, Tone.Primary) { onUpdateNotifications(n.copy(inventoryEnabled = it)) } },
+                { SwitchRow(stringResource(R.string.quiet_hours), stringResource(R.string.quiet_hours_hint), Icons.Rounded.Bedtime, n.quietHoursEnabled, Tone.Secondary) { onUpdateNotifications(n.copy(quietHoursEnabled = it)) } },
+                { SwitchRow(stringResource(R.string.hide_names), stringResource(R.string.hide_names_hint), Icons.Rounded.VisibilityOff, n.hideReminderNames, Tone.Tertiary) { onUpdateNotifications(n.copy(hideReminderNames = it)) } },
+                { SwitchRow(stringResource(R.string.hide_details), stringResource(R.string.hide_details_hint), Icons.Rounded.PrivacyTip, n.hideDetails, Tone.Primary) { onUpdateNotifications(n.copy(hideDetails = it)) } },
             )
         }
     }
@@ -401,41 +406,41 @@ internal fun PageScope.SettingsPage(
         var newPin by remember { mutableStateOf("") }
         var decoyPin by remember { mutableStateOf("") }
         var newProfileName by remember { mutableStateOf("") }
-        DetailSheet("Privacy, lock & profiles", { privacyOpen = false }) {
+        DetailSheet(stringResource(R.string.privacy_profiles), { privacyOpen = false }) {
             if (!journalState.isDecoyActive) {
-                Text("App Lock passcode (4 digits)", style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.lock_pin), style = MaterialTheme.typography.labelLargeEmphasized)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(newPin, { if (it.length <= 4) newPin = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Main PIN") }, singleLine = true)
-                    SpringButton({ if (newPin.length == 4) { profileManager.setMainPin(newPin); newPin = ""; privacyOpen = false } }) { Text("Set") }
+                    OutlinedTextField(newPin, { if (it.length <= 4) newPin = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text(stringResource(R.string.main_pin)) }, singleLine = true)
+                    SpringButton({ if (newPin.length == 4) { profileManager.setMainPin(newPin); newPin = ""; privacyOpen = false } }) { Text(stringResource(R.string.set_pin)) }
                 }
                 if (profileManager.isLockEnabled) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(decoyPin, { if (it.length <= 4) decoyPin = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text("Decoy PIN (optional)") }, singleLine = true)
-                        SpringButton({ if (decoyPin.length == 4) { profileManager.setDecoyPin(decoyPin); decoyPin = "" } }) { Text("Set") }
+                        OutlinedTextField(decoyPin, { if (it.length <= 4) decoyPin = it.filter(Char::isDigit) }, Modifier.weight(1f), label = { Text(stringResource(R.string.decoy_pin)) }, singleLine = true)
+                        SpringButton({ if (decoyPin.length == 4) { profileManager.setDecoyPin(decoyPin); decoyPin = "" } }) { Text(stringResource(R.string.set_pin)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SpringFilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text("Lock now") }
-                        SpringTextButton({ profileManager.setMainPin(null); privacyOpen = false }) { Text("Disable lock", color = MaterialTheme.colorScheme.error) }
+                        SpringFilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text(stringResource(R.string.lock_now)) }
+                        SpringTextButton({ profileManager.setMainPin(null); privacyOpen = false }) { Text(stringResource(R.string.disable_lock), color = MaterialTheme.colorScheme.error) }
                     }
                 }
                 HorizontalDivider()
-                Text("Local profiles", style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.local_profiles), style = MaterialTheme.typography.labelLargeEmphasized)
                 journalState.profiles.forEach { pm ->
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(pm.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
-                            if (pm.id == journalState.activeProfile.id) Text("Active", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLargeEmphasized)
-                            else SpringTextButton({ onSwitchProfile?.invoke(pm.id); privacyOpen = false }) { Text("Switch") }
+                            Text(if (pm.isOwner && pm.name == "Personal") stringResource(R.string.personal_profile) else pm.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized)
+                            if (pm.id == journalState.activeProfile.id) Text(stringResource(R.string.active_profile), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLargeEmphasized)
+                            else SpringTextButton({ onSwitchProfile?.invoke(pm.id); privacyOpen = false }) { Text(stringResource(R.string.switch_profile)) }
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(newProfileName, { newProfileName = it }, Modifier.weight(1f), label = { Text("New profile name") }, singleLine = true)
-                    SpringButton({ if (newProfileName.isNotBlank()) { onCreateProfile?.invoke(newProfileName); newProfileName = "" } }) { Text("Add") }
+                    OutlinedTextField(newProfileName, { newProfileName = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.new_profile_name)) }, singleLine = true)
+                    SpringButton({ if (newProfileName.isNotBlank()) { onCreateProfile?.invoke(newProfileName); newProfileName = "" } }) { Text(stringResource(R.string.add)) }
                 }
             } else {
-                Text("Passcode protection is active.", style = MaterialTheme.typography.bodyMedium)
-                SpringFilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text("Lock now") }
+                Text(stringResource(R.string.pin_protected), style = MaterialTheme.typography.bodyMedium)
+                SpringFilledTonalButton({ onLockNow?.invoke(); privacyOpen = false }) { Text(stringResource(R.string.lock_now)) }
             }
         }
     }
@@ -464,7 +469,7 @@ fun DataStorageScreen(
     var showConvertDialog by remember { mutableStateOf(false) }
     var confirmWipe by remember { mutableStateOf(false) }
 
-    ToolFrame("Backup, import & cleanup", onBack) {
+    ToolFrame(stringResource(R.string.backup_cleanup), onBack) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
             Text(
                 listOf(
@@ -472,53 +477,63 @@ fun DataStorageScreen(
                     pluralStringResource(R.plurals.session_count, state.sessions.size, state.sessions.size),
                     pluralStringResource(R.plurals.med_count, state.dailyItems.size, state.dailyItems.size),
                     pluralStringResource(R.plurals.supply_count, state.inventoryStates.size, state.inventoryStates.size),
-                    "${state.customSubstances.size} custom",
+                    stringResource(R.string.custom_count, state.customSubstances.size),
                 ).joinToString(" · "),
                 Modifier.padding(14.dp),
                 style = MaterialTheme.typography.titleSmallEmphasized.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
-        SectionTitle("Export")
+        SectionTitle(stringResource(R.string.export_label))
         Group(
-            { ActionRow("Tabletka / Piru JSON v2", "Full unencrypted journal & settings", Icons.Rounded.Download, Tone.Primary, onExportJson) },
-            { ActionRow("Encrypted backup", "AES-256-GCM + PBKDF2 600k rounds", Icons.Rounded.EnhancedEncryption, Tone.Secondary) { showEncryptDialog = true } },
-            { ActionRow("PsychonautWiki JSON", "Compatible with PW Journal", Icons.Rounded.SwapHoriz, Tone.Tertiary, onExportPsyLog) },
-            { ActionRow("CSV spreadsheet", "RFC-4180 with formula neutralization", Icons.Rounded.TableChart, Tone.Primary, onExportCsv) },
+            { ActionRow("Tabletka / Piru JSON v2", stringResource(R.string.export_detail), Icons.Rounded.Download, Tone.Primary, onExportJson) },
+            { ActionRow(stringResource(R.string.backup_encrypted), stringResource(R.string.backup_technical), Icons.Rounded.EnhancedEncryption, Tone.Secondary) { showEncryptDialog = true } },
+            { ActionRow("PsychonautWiki JSON", stringResource(R.string.pw_compatible), Icons.Rounded.SwapHoriz, Tone.Tertiary, onExportPsyLog) },
+            { ActionRow(stringResource(R.string.csv_spreadsheet), stringResource(R.string.csv_description), Icons.Rounded.TableChart, Tone.Primary, onExportCsv) },
         )
-        SectionTitle("Import")
+        SectionTitle(stringResource(R.string.import_label))
         Group(
-            { ActionRow("Merge from file", "Detects JSON v2, PW, DrugsPRO, psylogs, CSV", Icons.Rounded.FileOpen, Tone.Primary) { onImportFile(false) } },
-            { ActionRow("Replace from file", "Creates recovery snapshot first", Icons.Rounded.UploadFile, Tone.Secondary) { onImportFile(true) } },
+            { ActionRow(stringResource(R.string.merge_file), stringResource(R.string.merge_formats), Icons.Rounded.FileOpen, Tone.Primary) { onImportFile(false) } },
+            { ActionRow(stringResource(R.string.replace_file), stringResource(R.string.snapshot_first), Icons.Rounded.UploadFile, Tone.Secondary) { onImportFile(true) } },
         )
-        SectionTitle("Journal cleanup tools")
+        SectionTitle(stringResource(R.string.cleanup))
         Group(
-            { ActionRow("Remove duplicates", "Deletes exact substance/time/dose dupes", Icons.Rounded.CleaningServices, Tone.Primary, onRemoveDuplicates) },
-            { ActionRow("Move / rename substance", "Bulk-rename an existing substance name", Icons.Rounded.DriveFileRenameOutline, Tone.Secondary) { showRenameDialog = true } },
-            { ActionRow("Convert / fix units", "Convert µg, mg, or g across matching entries", Icons.Rounded.Straighten, Tone.Tertiary) { showConvertDialog = true } },
-            { ActionRow("Shift timestamps", "Adjust all entry times by offset", Icons.Rounded.Schedule, Tone.Primary) { showShiftDialog = true } },
+            { ActionRow(stringResource(R.string.remove_duplicates), stringResource(R.string.remove_duplicates_hint), Icons.Rounded.CleaningServices, Tone.Primary, onRemoveDuplicates) },
+            { ActionRow(stringResource(R.string.rename_substance), stringResource(R.string.rename_substance_hint), Icons.Rounded.DriveFileRenameOutline, Tone.Secondary) { showRenameDialog = true } },
+            { ActionRow(stringResource(R.string.convert_units), stringResource(R.string.convert_units_hint), Icons.Rounded.Straighten, Tone.Tertiary) { showConvertDialog = true } },
+            { ActionRow(stringResource(R.string.shift_time), stringResource(R.string.shift_time_hint), Icons.Rounded.Schedule, Tone.Primary) { showShiftDialog = true } },
         )
         if (!state.isDecoyActive) {
-            SectionTitle("Recovery snapshots")
+            SectionTitle(stringResource(R.string.snapshots))
             SpringFilledTonalButton(onCreateSnapshot, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.Save, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Save snapshot now")
+                Text(stringResource(R.string.new_snapshot))
             }
+            val locale = LocalLocale.current.platformLocale
+            val created = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale) }
             state.snapshots.take(5).forEachIndexed { idx, snap ->
                 Surface(Modifier.fillMaxWidth(), shape = groupShape(idx, state.snapshots.take(5).size), color = MaterialTheme.colorScheme.surfaceContainer) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(snap.label, style = MaterialTheme.typography.titleSmallEmphasized)
-                            Text("${snap.sizeBytes / 1024} KB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val label = when (snap.label) {
+                                "Manual backup" -> stringResource(R.string.snap_manual)
+                                "Before import" -> stringResource(R.string.snap_import)
+                                "Before delete all" -> stringResource(R.string.snap_delete)
+                                "Before sync conflict" -> stringResource(R.string.snap_sync)
+                                "Snapshot" -> stringResource(R.string.snap_other)
+                                else -> snap.label
+                            }
+                            Text(label, style = MaterialTheme.typography.titleSmallEmphasized)
+                            Text(stringResource(R.string.snap_detail, created.format(Date(snap.createdAtMs)), (snap.sizeBytes + 1023) / 1024), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        SpringTextButton({ onRestoreSnapshot(snap.filename) }) { Text("Restore") }
+                        SpringTextButton({ onRestoreSnapshot(snap.filename) }) { Text(stringResource(R.string.restore)) }
                     }
                 }
             }
         }
         SpringTextButton({ confirmWipe = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Delete all journal data", color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.delete_all), color = MaterialTheme.colorScheme.error)
         }
     }
 
@@ -526,14 +541,14 @@ fun DataStorageScreen(
         var pass by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showEncryptDialog = false },
-            title = { Text("Encrypt backup") },
-            text = { OutlinedTextField(pass, { pass = it }, label = { Text("Passphrase") }, singleLine = true) },
+            title = { Text(stringResource(R.string.encrypt_backup)) },
+            text = { OutlinedTextField(pass, { pass = it }, label = { Text(stringResource(R.string.passphrase)) }, singleLine = true) },
             confirmButton = {
                 SpringTextButton({
                     if (pass.length >= 4) { onExportEncrypted(pass); showEncryptDialog = false }
-                }) { Text("Export") }
+                }) { Text(stringResource(R.string.export_label)) }
             },
-            dismissButton = { SpringTextButton({ showEncryptDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showEncryptDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -541,15 +556,15 @@ fun DataStorageScreen(
         var mins by remember { mutableStateOf("-60") }
         AlertDialog(
             onDismissRequest = { showShiftDialog = false },
-            title = { Text("Shift all timestamps") },
-            text = { OutlinedTextField(mins, { mins = it }, label = { Text("Offset minutes (e.g. -60 or +30)") }, singleLine = true) },
+            title = { Text(stringResource(R.string.shift_all)) },
+            text = { OutlinedTextField(mins, { mins = it }, label = { Text(stringResource(R.string.offset_hint)) }, singleLine = true) },
             confirmButton = {
                 SpringTextButton({
                     mins.toLongOrNull()?.let(onShiftTimes)
                     showShiftDialog = false
-                }) { Text("Apply") }
+                }) { Text(stringResource(R.string.apply)) }
             },
-            dismissButton = { SpringTextButton({ showShiftDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showShiftDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -558,11 +573,11 @@ fun DataStorageScreen(
         var toName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Move / rename substance") },
+            title = { Text(stringResource(R.string.rename_substance)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(fromName, { fromName = it }, label = { Text("Current name") }, singleLine = true)
-                    OutlinedTextField(toName, { toName = it }, label = { Text("New name") }, singleLine = true)
+                    OutlinedTextField(fromName, { fromName = it }, label = { Text(stringResource(R.string.current_name)) }, singleLine = true)
+                    OutlinedTextField(toName, { toName = it }, label = { Text(stringResource(R.string.new_name)) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -571,9 +586,9 @@ fun DataStorageScreen(
                         onRenameSubstance(fromName.trim(), toName.trim())
                         showRenameDialog = false
                     }
-                }) { Text("Apply") }
+                }) { Text(stringResource(R.string.apply)) }
             },
-            dismissButton = { SpringTextButton({ showRenameDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showRenameDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -582,10 +597,10 @@ fun DataStorageScreen(
         var targetUnit by remember { mutableStateOf("mg") }
         AlertDialog(
             onDismissRequest = { showConvertDialog = false },
-            title = { Text("Convert / fix units") },
+            title = { Text(stringResource(R.string.convert_units)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(subName, { subName = it }, label = { Text("Substance") }, singleLine = true)
+                    OutlinedTextField(subName, { subName = it }, label = { Text(stringResource(R.string.substance)) }, singleLine = true)
                     FlowRowCompat(listOf("µg", "mg", "g", "mL")) { u ->
                         SpringFilterChip(targetUnit == u, { targetUnit = u }, { Text(u) })
                     }
@@ -597,21 +612,21 @@ fun DataStorageScreen(
                         onConvertUnits(subName.trim(), targetUnit)
                         showConvertDialog = false
                     }
-                }) { Text("Convert") }
+                }) { Text(stringResource(R.string.convert)) }
             },
-            dismissButton = { SpringTextButton({ showConvertDialog = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ showConvertDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     if (confirmWipe) {
         AlertDialog(
             onDismissRequest = { confirmWipe = false },
-            title = { Text("Delete all journal data?") },
-            text = { Text("A local recovery snapshot will be created before clearing entries.") },
+            title = { Text(stringResource(R.string.delete_all_confirm)) },
+            text = { Text(stringResource(R.string.sync_wipe_warning)) },
             confirmButton = {
-                SpringTextButton({ onWipeAll(); confirmWipe = false }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                SpringTextButton({ onWipeAll(); confirmWipe = false }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { SpringTextButton({ confirmWipe = false }) { Text("Cancel") } },
+            dismissButton = { SpringTextButton({ confirmWipe = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

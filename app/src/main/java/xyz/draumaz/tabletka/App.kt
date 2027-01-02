@@ -1,6 +1,5 @@
 package xyz.draumaz.tabletka
 
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
@@ -10,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -24,6 +24,7 @@ import xyz.draumaz.tabletka.data.deeplink.DeepLinkTarget
 import xyz.draumaz.tabletka.data.io.ImportExportEngine
 import xyz.draumaz.tabletka.data.io.ImportFormat
 import xyz.draumaz.tabletka.data.io.PdfReportWriter
+import xyz.draumaz.tabletka.data.io.reportLabels
 import xyz.draumaz.tabletka.data.store.JournalState
 import xyz.draumaz.tabletka.data.store.ProfileManager
 import xyz.draumaz.tabletka.data.store.TabletkaRepository
@@ -73,6 +74,7 @@ internal fun App(
     onConsumeDeepLink: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val state by repository?.state?.collectAsState() ?: remember { mutableStateOf(JournalState(catalogReady = true, profile = UserProfile(onboardingDone = true))) }
 
@@ -87,7 +89,7 @@ internal fun App(
     }
     fun editSession(operation: suspend () -> Boolean) {
         scope.launch {
-            if (!operation()) messages.showSnackbar("Couldn’t update this session. Please try again.")
+            if (!operation()) messages.showSnackbar(resources.getString(R.string.session_failed))
         }
     }
 
@@ -99,6 +101,18 @@ internal fun App(
     var qlUnit by remember { mutableStateOf<String?>(null) }
     var qlRoute by remember { mutableStateOf<RouteOfAdministration?>(null) }
     var showCustomFromQl by remember { mutableStateOf<String?>(null) }
+
+    fun importMessage(fmt: ImportFormat, n: Int): String {
+        val label = when (fmt) {
+            ImportFormat.ENCRYPTED_BACKUP -> resources.getString(R.string.format_encrypted)
+            ImportFormat.PSYCHONAUT_WIKI -> resources.getString(R.string.format_psy)
+            ImportFormat.LEGACY_PIRU -> resources.getString(R.string.format_legacy)
+            ImportFormat.DELIMITED_TABLE -> resources.getString(R.string.format_table)
+            ImportFormat.UNKNOWN -> resources.getString(R.string.format_unknown)
+            ImportFormat.TABLETKA_V2, ImportFormat.DRUGS_PRO, ImportFormat.PSYLOGS_WEB -> fmt.label
+        }
+        return resources.getQuantityString(R.plurals.imported, n, n, label)
+    }
 
     // Pending SAF export/import callbacks
     var pendingExportBytes by remember { mutableStateOf<Pair<String, (() -> ByteArray)>?>(null) }
@@ -113,8 +127,8 @@ internal fun App(
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
                     if (pendingExportPdf) {
-                        val ix = state.activeInteractions.map { "${it.severity.label}: ${it.substanceA} + ${it.substanceB} — ${it.summary}" }
-                        PdfReportWriter.write(out, "Tabletka Report", state.sessions, ix)
+                        val ix = state.activeInteractions.map { "${resources.getString(it.severity.labelRes)}: ${it.substanceA} + ${it.substanceB} — ${it.summary}" }
+                        PdfReportWriter.write(out, resources, state.sessions, ix)
                     } else {
                         pendingExportBytes?.second?.invoke()?.let { out.write(it) }
                     }
@@ -122,7 +136,7 @@ internal fun App(
             }
             pendingExportPdf = false
             pendingExportBytes = null
-            messages.showSnackbar("Export saved")
+            messages.showSnackbar(resources.getString(R.string.export_saved))
         }
     }
 
@@ -137,7 +151,7 @@ internal fun App(
                 encryptedImportDraft = raw
             } else {
                 val res = repo.importRawText(raw, replace = pendingImportReplace)
-                messages.showSnackbar(res.fold({ (fmt, n) -> "Imported $n entries (${fmt.label})" }, { "Import failed: ${it.message}" }))
+                messages.showSnackbar(res.fold({ (fmt, n) -> importMessage(fmt, n) }, { resources.getString(R.string.import_failed) }))
             }
         }
     }
@@ -292,20 +306,20 @@ internal fun App(
                             onDeleteNote = { editSession { repository.deleteSessionNote(session, it) } },
                             onScheduleCheckIn = { mins ->
                                 repository.reminders.scheduleCheckIn(session.id, mins, state.notificationPrefs)
-                                scope.launch { messages.showSnackbar("Check-in scheduled in ${mins}m") }
+                                scope.launch { messages.showSnackbar(resources.getString(R.string.checkin_scheduled, mins)) }
                             },
                             onOpenRecovery = { open(SubScreen.ToolView(ToolRoute.RECOVERY)) },
                             onMuteInteraction = { pairKey ->
                                 repository.updateProfile(
                                     state.profile.copy(mutedInteractionPairs = state.profile.mutedInteractionPairs + pairKey)
                                 )
-                                scope.launch { messages.showSnackbar("Muted warning (manage in Settings)") }
+                                scope.launch { messages.showSnackbar(resources.getString(R.string.muted_warning)) }
                             },
                             onExportSession = { s ->
                                 val ix = state.activeInteractions
                                     .filter { f -> s.doses.any { it.substance.equals(f.substanceA, true) } || s.doses.any { it.substance.equals(f.substanceB, true) } }
-                                    .map { "${it.severity.label}: ${it.substanceA} + ${it.substanceB}" }
-                                val md = ImportExportEngine.exportMarkdownReport(s.title ?: "Tabletka Session", listOf(s), ix)
+                                    .map { "${resources.getString(it.severity.labelRes)}: ${it.substanceA} + ${it.substanceB}" }
+                                val md = ImportExportEngine.exportMarkdownReport(s.title ?: resources.getString(R.string.session_title), listOf(s), ix, resources.reportLabels())
                                 startExport("tabletka-session.md") { md.toByteArray(Charsets.UTF_8) }
                             },
                         )
@@ -324,14 +338,16 @@ internal fun App(
                     }
                     val session = retainDuringExit(activeSub, state.activeProfile.id, owner)
                     if (entry != null && session != null) {
-                        EntryDetailScreen(
-                            entry = entry,
-                            session = session,
-                            onBack = ::navigateUp,
-                            onSave = repository::updateDose,
-                            onDelete = { editSession { repository.deleteDoses(session, setOf(entry.id)) } },
-                            onOpenSubstance = { open(SubScreen.SubstanceView(it)) },
-                        )
+                        SyncedEditor(entry.copy(sessionId = null), visible = detail?.screen == activeSub) {
+                            EntryDetailScreen(
+                                entry = entry,
+                                session = session,
+                                onBack = ::navigateUp,
+                                onSave = { updated -> editSession { repository.updateDose(session, updated) } },
+                                onDelete = { editSession { repository.deleteDoses(session, setOf(entry.id)) } },
+                                onOpenSubstance = { open(SubScreen.SubstanceView(it)) },
+                            )
+                        }
                     }
                     if (live == null) {
                         LaunchedEffect(activeSub) {
@@ -371,8 +387,8 @@ internal fun App(
                             onSaveCustomOverride = repository::saveCustomSubstance,
                         )
                     } else {
-                        ToolFrame("Not found", ::navigateUp) {
-                            Text("No catalog entry found for \"${activeSub.name}\".")
+                        ToolFrame(stringResource(R.string.not_found), ::navigateUp) {
+                            Text(stringResource(R.string.no_substance, activeSub.name))
                         }
                     }
                 }
@@ -388,39 +404,39 @@ internal fun App(
                     },
                     onCreateSnapshot = {
                         repository.createRecoverySnapshot("Manual backup")
-                        scope.launch { messages.showSnackbar("Recovery snapshot saved") }
+                        scope.launch { messages.showSnackbar(resources.getString(R.string.snapshot_saved)) }
                     },
                     onRestoreSnapshot = { fn ->
                         repository.restoreSnapshot(fn)
-                        scope.launch { messages.showSnackbar("Restored snapshot") }
+                        scope.launch { messages.showSnackbar(resources.getString(R.string.snapshot_restored)) }
                     },
                     onRemoveDuplicates = {
                         scope.launch {
                             val n = repository.removeDuplicates()
-                            messages.showSnackbar("Removed $n duplicates")
+                            messages.showSnackbar(resources.getQuantityString(R.plurals.duplicates_removed, n, n))
                         }
                     },
                     onShiftTimes = { mins ->
                         scope.launch {
                             val n = repository.shiftTimestampsInJournal(mins)
-                            messages.showSnackbar("Shifted $n entries by ${mins}m")
+                            messages.showSnackbar(resources.getQuantityString(R.plurals.entries_shifted, n, n, mins))
                         }
                     },
                     onRenameSubstance = { from, to ->
                         scope.launch {
                             val n = repository.renameSubstanceInJournal(from, to)
-                            messages.showSnackbar("Updated $n entries")
+                            messages.showSnackbar(resources.getQuantityString(R.plurals.entries_updated, n, n))
                         }
                     },
                     onConvertUnits = { sub, unit ->
                         scope.launch {
                             val n = repository.convertUnitsInJournal(sub, unit)
-                            messages.showSnackbar("Converted $n entries to $unit")
+                            messages.showSnackbar(resources.getQuantityString(R.plurals.entries_converted, n, n, unit))
                         }
                     },
                     onWipeAll = {
                         repository.wipeEverything()
-                        scope.launch { messages.showSnackbar("Journal cleared (snapshot saved)") }
+                        scope.launch { messages.showSnackbar(resources.getString(R.string.journal_cleared)) }
                     },
                     onBack = ::navigateUp,
                 )
@@ -453,8 +469,8 @@ internal fun App(
                         state = state,
                         onExportPdf = { startExport("tabletka-report.pdf", pdf = true) { ByteArray(0) } },
                         onExportMarkdown = {
-                            val ix = state.activeInteractions.map { "${it.severity.label}: ${it.substanceA} + ${it.substanceB}" }
-                            val md = ImportExportEngine.exportMarkdownReport("Tabletka Report", state.sessions, ix)
+                            val ix = state.activeInteractions.map { "${resources.getString(it.severity.labelRes)}: ${it.substanceA} + ${it.substanceB}" }
+                            val md = ImportExportEngine.exportMarkdownReport(resources.getString(R.string.report_title), state.sessions, ix, resources.reportLabels())
                             startExport("tabletka-report.md") { md.toByteArray(Charsets.UTF_8) }
                         },
                         onExportCsv = { startExport("tabletka-doses.csv") { ImportExportEngine.exportCsv(state.doses).toByteArray(Charsets.UTF_8) } },
@@ -527,7 +543,7 @@ internal fun App(
             detailFor = repository::resolveSubstanceDetail,
             onCommit = { entries ->
                 repository.logDoses(entries)
-                scope.launch { messages.showSnackbar("Logged ${entries.size} ${if (entries.size == 1) "entry" else "entries"}") }
+                scope.launch { messages.showSnackbar(resources.getString(R.string.logged, resources.getQuantityString(R.plurals.entries, entries.size, entries.size))) }
             },
             onCreateCustom = { name -> showCustomFromQl = name },
             dismiss = { showQuickLog = false },
@@ -552,18 +568,18 @@ internal fun App(
             var pass by remember { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { encryptedImportDraft = null },
-                title = { Text("Decrypt backup") },
-                text = { OutlinedTextField(pass, { pass = it }, label = { Text("Backup passphrase") }, singleLine = true) },
+                title = { Text(stringResource(R.string.decrypt_backup)) },
+                text = { OutlinedTextField(pass, { pass = it }, label = { Text(stringResource(R.string.backup_passphrase)) }, singleLine = true) },
                 confirmButton = {
                     SpringTextButton({
                         scope.launch {
                             val res = repository.importRawText(raw, replace = pendingImportReplace, passphrase = pass)
                             encryptedImportDraft = null
-                            messages.showSnackbar(res.fold({ (fmt, n) -> "Imported $n entries (${fmt.label})" }, { "Failed: ${it.message}" }))
+                            messages.showSnackbar(res.fold({ (fmt, n) -> importMessage(fmt, n) }, { resources.getString(R.string.decrypt_failed) }))
                         }
-                    }) { Text("Unlock & import") }
+                    }) { Text(stringResource(R.string.unlock_import)) }
                 },
-                dismissButton = { SpringTextButton({ encryptedImportDraft = null }) { Text("Cancel") } },
+                dismissButton = { SpringTextButton({ encryptedImportDraft = null }) { Text(stringResource(R.string.cancel)) } },
             )
         }
     }

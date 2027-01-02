@@ -1,0 +1,25 @@
+<resources>
+    <string name="enter_passcode">Enter your passcode</string>
+    <string name="pin_incorrect">Incorrect passcode. Try again.</string>
+    <string name="delete">Delete</string>
+    <string name="welcome_title">Welcome to Tabletka</string>
+    <string name="welcome_intro">Keep a dose journal, look up substances and explore your timeline. Your journal stays on this device unless you enable sync or share an export.</string>
+    <string name="catalog_view">Catalog view</string>
+    <string name="catalog_medical_hint">Shows approved medicines and supplements first.</string>
+    <string name="catalog_full_hint">Shows the full 1,200+ substance pharmacology reference.</string>
+    <string name="detail_level">Detail level</string>
+    <string name="start_journaling">Start journaling</string>
+    <string name="import_existing">Import existing journal</string>
+    <string name="item_search_hint">Name, brand or alias</string>
+    <string name="clear">Clear</string>
+    <string name="time_exact">Exact date and time</string>
+    <string name="time_entry">Entry time</string>
+    <string name="time_clock">Use clock</string>
+    <string name="time_type">Type time</string>
+    <string name="time_change_date">Change date</string>
+    <string name="time_skipped">Clocks skip this time on this date. Choose another minute.</string>
+    <string name="time_repeated">This time occurs twice. Choose the UTC offset.</string>
+    <string name="time_set">Set time</string>
+    <string name="date_set">Set date</string>
+    <string name="cancel">Cancel</string>
+</resources>

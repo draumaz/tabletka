@@ -1,8 +1,8 @@
 package xyz.draumaz.tabletka.design
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,17 +27,23 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.domain.DoseLevel
 import xyz.draumaz.tabletka.domain.DoseRange
 import xyz.draumaz.tabletka.domain.DurationProfile
 import xyz.draumaz.tabletka.domain.doseFormatted
 import xyz.draumaz.tabletka.engine.DayAdherenceState
 import xyz.draumaz.tabletka.engine.DayAdherenceSummary
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 
 data class ChartSeries(
     val label: String,
@@ -227,7 +233,7 @@ fun DoseLadderBar(
             tiers.forEach { (lvl, txt, _) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        lvl.label.take(6),
+                        stringResource(lvl.labelRes),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (activeLevel == lvl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -244,7 +250,7 @@ fun DoseLadderBar(
             }
         }
         Text(
-            "Unit: ${range.unit} · Source: ${range.sourceSlug}",
+            stringResource(R.string.range_source, range.unit, range.sourceSlug),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -261,11 +267,11 @@ private fun fmtPair(lo: Double?, hi: Double?): String? = when {
 @Composable
 fun PhaseDurationBar(profile: DurationProfile, modifier: Modifier = Modifier) {
     val segs = listOf(
-        Triple("Onset", profile.onset?.midpoint ?: 0.0, Color(0xFF90CAF9)),
-        Triple("Come-up", profile.comeup?.midpoint ?: 0.0, Color(0xFF4DD0E1)),
-        Triple("Peak", profile.peak?.midpoint ?: 0.0, Color(0xFFBA68C8)),
-        Triple("Offset", profile.offset?.midpoint ?: 0.0, Color(0xFFFFB74D)),
-        Triple("After", profile.afterglow?.midpoint ?: 0.0, Color(0xFFB0BEC5)),
+        Triple(stringResource(R.string.phase_onset), profile.onset?.midpoint ?: 0.0, Color(0xFF90CAF9)),
+        Triple(stringResource(R.string.phase_come_up), profile.comeup?.midpoint ?: 0.0, Color(0xFF4DD0E1)),
+        Triple(stringResource(R.string.phase_peak), profile.peak?.midpoint ?: 0.0, Color(0xFFBA68C8)),
+        Triple(stringResource(R.string.phase_offset), profile.offset?.midpoint ?: 0.0, Color(0xFFFFB74D)),
+        Triple(stringResource(R.string.phase_after_short), profile.afterglow?.midpoint ?: 0.0, Color(0xFFB0BEC5)),
     ).filter { it.second > 0.0 }
     if (segs.isEmpty()) return
     val total = segs.sumOf { it.second }.coerceAtLeast(1.0)
@@ -291,10 +297,11 @@ fun PhaseDurationBar(profile: DurationProfile, modifier: Modifier = Modifier) {
     }
 }
 
-fun formatDurationShort(minutes: Double): String = when {
-    minutes >= 1440 -> "${(minutes / 1440.0).doseFormatted()}d"
-    minutes >= 60 -> "${(minutes / 60.0).doseFormatted()}h"
-    else -> "${minutes.toInt()}m"
+@Composable
+internal fun formatDurationShort(minutes: Double): String = when {
+    minutes >= 1440 -> stringResource(R.string.short_days, (minutes / 1440.0).doseFormatted())
+    minutes >= 60 -> stringResource(R.string.short_hours, (minutes / 60.0).doseFormatted())
+    else -> stringResource(R.string.short_minutes, minutes.toInt())
 }
 
 @Composable
@@ -351,7 +358,11 @@ fun AdherenceMonthGrid(
         DayAdherenceState.NONE -> colors.surfaceContainer
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val headers = listOf("S", "M", "T", "W", "T", "F", "S")
+        val locale = LocalLocale.current.platformLocale
+        val startDay = WeekFields.of(locale).firstDayOfWeek
+        val headers = remember(locale) {
+            List(7) { startDay.plus(it.toLong()).getDisplayName(TextStyle.NARROW_STANDALONE, locale) }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             headers.forEach { h ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -360,8 +371,9 @@ fun AdherenceMonthGrid(
             }
         }
         if (days.isEmpty()) return@Column
-        val leadingBlanks = remember(days.first().dayStartMs) {
-            Calendar.getInstance().apply { timeInMillis = days.first().dayStartMs }.get(Calendar.DAY_OF_WEEK) - 1
+        val leadingBlanks = remember(days.first().dayStartMs, startDay) {
+            val first = Instant.ofEpochMilli(days.first().dayStartMs).atZone(ZoneId.systemDefault()).dayOfWeek
+            (first.value - startDay.value + 7) % 7
         }
         val cells: List<DayAdherenceSummary?> = List(leadingBlanks) { null } + days
         cells.chunked(7).forEach { week ->
@@ -372,7 +384,7 @@ fun AdherenceMonthGrid(
                         Spacer(Modifier.weight(1f).aspectRatio(1f))
                     } else {
                         val num = remember(d.dayStartMs) {
-                            Calendar.getInstance().apply { timeInMillis = d.dayStartMs }.get(Calendar.DAY_OF_MONTH)
+                            Instant.ofEpochMilli(d.dayStartMs).atZone(ZoneId.systemDefault()).dayOfMonth
                         }
                         val isSelected = selectedDayMs == d.dayStartMs
                         val corner by animateDpAsState(if (isSelected) 36.dp else 12.dp,

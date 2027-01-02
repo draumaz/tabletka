@@ -25,6 +25,9 @@ import xyz.draumaz.tabletka.data.json.JsonValue
 import xyz.draumaz.tabletka.data.notifications.ReminderScheduler
 import xyz.draumaz.tabletka.domain.*
 import xyz.draumaz.tabletka.engine.*
+import xyz.draumaz.tabletka.sync.RemoteState
+import xyz.draumaz.tabletka.sync.SyncBatch
+import xyz.draumaz.tabletka.sync.SyncStore
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,9 +78,53 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     init {
         scope.launch {
             catalog.ensureLoaded()
-            reloadInternal()
+            sessionEdits.withLock { reloadInternal() }
         }
     }
+
+    // Sync and profile changes share the same edit lock as local writers. Never
+    // run an edit queued for one journal against a different profile.
+    private fun editAsync(block: suspend () -> Unit) {
+        val profileId = state.value.activeProfile.id
+        scope.launch {
+            sessionEdits.withLock {
+                if (journalDb.profileId == profileId) block()
+            }
+        }
+    }
+
+    private suspend fun <T> editJournal(block: suspend () -> T): T {
+        val profileId = state.value.activeProfile.id
+        return withContext(Dispatchers.IO) {
+            sessionEdits.withLock {
+                check(journalDb.profileId == profileId)
+                block()
+            }
+        }
+    }
+
+    internal fun canSync(): Boolean {
+        val current = state.value
+        return current.catalogReady && !current.isDecoyActive && !current.activeProfile.isDecoy &&
+            current.activeProfile.isOwner && current.activeProfile.id == ProfileManager.OWNER_ID
+    }
+
+    internal suspend fun <T> withSyncStore(block: suspend SyncStore.() -> T): T = editJournal {
+        check(canSync() && journalDb.profileId == ProfileManager.OWNER_ID)
+        SyncStore(journalDb).block()
+    }
+
+    internal suspend fun mergeAndStage(remote: RemoteState): SyncBatch = withSyncStore {
+        if (pendingReload) reloadInternal()
+        val result = merge(remote) { writeRecoverySnapshot("Before sync conflict") }
+        if (result.changed || result.conflicts > 0) {
+            pendingReload = true
+            withContext(kotlinx.coroutines.NonCancellable) { reloadInternal() }
+        }
+        SyncBatch(state.value, stage(), result.conflicts)
+    }
+
+    private var pendingReload = false
 
     fun switchProfile(profileId: String, asDecoy: Boolean = false) = scope.launch {
         state.first { it.catalogReady }
@@ -91,12 +138,13 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
 
     fun createLocalProfile(name: String) {
         profiles.createProfile(name, isDecoy = false)
-        scope.launch { reloadInternal(isDecoyOverride = _state.value.isDecoyActive) }
+        editAsync { reloadInternal() }
     }
 
     fun deleteLocalProfile(id: String) {
-        profiles.deleteProfile(id)
-        scope.launch {
+        if (id == ProfileManager.OWNER_ID) return
+        editAsync {
+            profiles.deleteProfile(id)
             if (journalDb.profileId == id) {
                 journalDb.close()
                 journalDb = JournalDatabase(context, ProfileManager.OWNER_ID)
@@ -236,6 +284,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
             snapshots = snaps,
             summaries = mergedSummaries,
         )
+        pendingReload = false
         if (wasReady) onJournalChanged()
     }
 
@@ -313,6 +362,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
             if (current.isDecoyActive || current.activeProfile.isDecoy ||
                 current.activeProfile.id != journalDb.profileId) return@withLock false
             if (!journalDb.insertNewDose(entry)) return@withLock false
+            pendingReload = true
             scope.launch {
                 sessionEdits.withLock { reloadInternal() }
             }
@@ -324,17 +374,10 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
 
     fun logDoses(entries: List<DoseEntry>) {
         if (entries.isEmpty()) return
-        scope.launch {
+        editAsync {
             entries.forEach { journalDb.upsertDose(it) }
             reloadInternal()
             checkLowStockAlerts()
-        }
-    }
-
-    fun updateDose(entry: DoseEntry) {
-        scope.launch {
-            journalDb.upsertDose(entry)
-            reloadInternal()
         }
     }
 
@@ -359,6 +402,11 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
                 false
             }
         }
+    }
+
+    suspend fun updateDose(session: Session, entry: DoseEntry) = editSession(session) { db, _ ->
+        check(session.doses.any { it.id == entry.id })
+        db.upsertDose(entry)
     }
 
     suspend fun deleteDoses(session: Session, ids: Set<String>) = editSession(session) { db, _ ->
@@ -387,7 +435,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
 
     // --- Daily Meds / Routines ---
     fun saveDailyItem(item: DailyDoseItem) {
-        scope.launch {
+        editAsync {
             journalDb.upsertDailyItem(item)
             reloadInternal()
             rescheduleReminders()
@@ -395,7 +443,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     fun deleteDailyItem(id: String) {
-        scope.launch {
+        editAsync {
             journalDb.deleteDailyItem(id)
             reloadInternal()
             rescheduleReminders()
@@ -422,15 +470,15 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
 
     // --- Inventory ---
     fun saveInventoryItem(item: InventoryItem) {
-        scope.launch {
+        editAsync {
             journalDb.upsertInventory(item)
             reloadInternal()
         }
     }
 
     fun addStockEvent(itemId: String, event: ManualStockEvent) {
-        scope.launch {
-            val item = journalDb.loadInventory().firstOrNull { it.id == itemId } ?: return@launch
+        editAsync {
+            val item = journalDb.loadInventory().firstOrNull { it.id == itemId } ?: return@editAsync
             val updated = item.copy(restocks = item.restocks + event, lowStockNotified = false)
             journalDb.upsertInventory(updated)
             reloadInternal()
@@ -438,7 +486,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     fun deleteInventoryItem(id: String) {
-        scope.launch {
+        editAsync {
             journalDb.deleteInventory(id)
             reloadInternal()
         }
@@ -457,49 +505,49 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
 
     // --- Custom Substances, Units, Labs, Favorites ---
     fun saveCustomSubstance(custom: CustomSubstance) {
-        scope.launch {
+        editAsync {
             journalDb.upsertCustomSubstance(custom)
             reloadInternal()
         }
     }
 
     fun deleteCustomSubstance(id: String) {
-        scope.launch {
+        editAsync {
             journalDb.deleteCustomSubstance(id)
             reloadInternal()
         }
     }
 
     fun saveCustomUnit(preset: CustomUnitPreset) {
-        scope.launch {
+        editAsync {
             journalDb.upsertCustomUnit(preset)
             reloadInternal()
         }
     }
 
     fun deleteCustomUnit(id: String) {
-        scope.launch {
+        editAsync {
             journalDb.deleteCustomUnit(id)
             reloadInternal()
         }
     }
 
     fun saveLabMeasurement(lab: LabMeasurement) {
-        scope.launch {
+        editAsync {
             journalDb.upsertLab(lab)
             reloadInternal()
         }
     }
 
     fun deleteLabMeasurement(id: String) {
-        scope.launch {
+        editAsync {
             journalDb.deleteLab(id)
             reloadInternal()
         }
     }
 
     fun toggleFavorite(substance: String) {
-        scope.launch {
+        editAsync {
             val isFav = substance in journalDb.loadFavorites()
             journalDb.setFavorite(substance, !isFav)
             reloadInternal()
@@ -508,7 +556,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
 
     // --- User Profile & Notification Prefs ---
     fun updateProfile(next: UserProfile) {
-        scope.launch {
+        editAsync {
             saveUserProfile(next)
             reloadInternal()
         }
@@ -523,7 +571,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     fun updateNotificationPrefs(next: NotificationPrefs) {
-        scope.launch {
+        editAsync {
             saveNotificationPrefs(next)
             reloadInternal()
             rescheduleReminders()
@@ -558,19 +606,19 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     suspend fun importRawText(rawText: String, replace: Boolean, passphrase: String? = null): Result<Pair<ImportFormat, Int>> =
-        withContext(Dispatchers.IO) {
+        editJournal {
             try {
                 val format = ImportExportEngine.detectFormat(rawText)
                 val textToParse = if (format == ImportFormat.ENCRYPTED_BACKUP) {
-                    if (passphrase.isNullOrBlank()) return@withContext Result.failure(IllegalArgumentException("Passphrase required"))
+                    if (passphrase.isNullOrBlank()) return@editJournal Result.failure(IllegalArgumentException("Passphrase required"))
                     String(BackupCrypto.openWithPassphrase(rawText, passphrase), Charsets.UTF_8)
                 } else rawText
                 val bundle = ImportExportEngine.parseImport(textToParse)
                 if (bundle.format == ImportFormat.UNKNOWN) {
-                    return@withContext Result.failure(IllegalArgumentException("Unrecognized file format"))
+                    return@editJournal Result.failure(IllegalArgumentException("Unrecognized file format"))
                 }
                 if (replace) {
-                    createRecoverySnapshot("Before import")
+                    writeRecoverySnapshot("Before import")
                     journalDb.wipeAll()
                 }
                 applyBundle(bundle, merge = !replace)
@@ -605,13 +653,15 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     // --- Local Recovery Snapshots ---
     private fun snapshotsDir(): File = File(context.filesDir, "snapshots_${journalDb.profileId}").apply { mkdirs() }
 
-    fun createRecoverySnapshot(label: String) {
-        scope.launch {
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val file = File(snapshotsDir(), "snap_${stamp}_${label.replace(Regex("[^a-zA-Z0-9]+"), "_")}.json")
-            file.writeText(exportJsonV2(), Charsets.UTF_8)
-            reloadInternal()
-        }
+    private fun writeRecoverySnapshot(label: String) {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmssSSS", Locale.US).format(Date())
+        val file = File(snapshotsDir(), "snap_${stamp}_${label.replace(Regex("[^a-zA-Z0-9]+"), "_")}.json")
+        file.writeText(exportJsonV2(), Charsets.UTF_8)
+    }
+
+    fun createRecoverySnapshot(label: String) = editAsync {
+        writeRecoverySnapshot(label)
+        reloadInternal()
     }
 
     private fun listSnapshots(): List<SnapshotMetadata> {
@@ -626,15 +676,17 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     fun restoreSnapshot(filename: String) {
+        val profile = state.value.activeProfile.id
         scope.launch {
-            val file = File(snapshotsDir(), filename)
-            if (!file.exists()) return@launch
-            importRawText(file.readText(Charsets.UTF_8), replace = true)
+            val file = File(context.filesDir, "snapshots_$profile/$filename")
+            if (!file.isFile) return@launch
+            val text = file.readText(Charsets.UTF_8)
+            if (state.value.activeProfile.id == profile) importRawText(text, replace = true)
         }
     }
 
     // --- Journal Cleanup Tools ---
-    suspend fun removeDuplicates(): Int = withContext(Dispatchers.IO) {
+    suspend fun removeDuplicates(): Int = editJournal {
         val seen = HashSet<String>()
         var removed = 0
         for (d in journalDb.loadDoses().sortedBy { it.timestampMs }) {
@@ -647,9 +699,9 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
         removed
     }
 
-    suspend fun renameSubstanceInJournal(fromName: String, toName: String): Int = withContext(Dispatchers.IO) {
+    suspend fun renameSubstanceInJournal(fromName: String, toName: String): Int = editJournal {
         val toClean = toName.trim()
-        if (toClean.isEmpty()) return@withContext 0
+        if (toClean.isEmpty()) return@editJournal 0
         var count = 0
         for (d in journalDb.loadDoses()) {
             if (d.substance.equals(fromName.trim(), true)) {
@@ -661,7 +713,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
         count
     }
 
-    suspend fun convertUnitsInJournal(substanceName: String, toUnit: String): Int = withContext(Dispatchers.IO) {
+    suspend fun convertUnitsInJournal(substanceName: String, toUnit: String): Int = editJournal {
         var count = 0
         for (d in journalDb.loadDoses()) {
             if (!d.substance.equals(substanceName.trim(), true) || d.isUnknownDose) continue
@@ -673,7 +725,7 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
         count
     }
 
-    suspend fun shiftTimestampsInJournal(deltaMinutes: Long): Int = withContext(Dispatchers.IO) {
+    suspend fun shiftTimestampsInJournal(deltaMinutes: Long): Int = editJournal {
         val deltaMs = deltaMinutes * 60_000L
         val doses = journalDb.loadDoses()
         for (d in doses) {
@@ -684,8 +736,8 @@ class TabletkaRepository(private val context: Context, private val onJournalChan
     }
 
     fun wipeEverything() {
-        scope.launch {
-            createRecoverySnapshot("Before delete all")
+        editAsync {
+            writeRecoverySnapshot("Before delete all")
             journalDb.wipeAll()
             reloadInternal()
         }

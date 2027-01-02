@@ -1,0 +1,9 @@
+<resources>
+    <string name="reminder">Reminder</string>
+    <string name="reminder_title">Time for your dose</string>
+    <string name="reminder_scheduled">Scheduled medication reminder</string>
+    <string name="reminder_checkin">Session check-in</string>
+    <string name="reminder_checkin_body">Add a quick note about how you feel.</string>
+    <string name="reminder_low_stock">Low stock: %1$s</string>
+    <string name="reminder_remaining">%1$s %2$s remaining.</string>
+</resources>

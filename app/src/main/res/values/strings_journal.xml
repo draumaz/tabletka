@@ -1,0 +1,36 @@
+<resources>
+    <string name="filter_journal">Filter journal</string>
+    <string name="remove_filter">Remove filter</string>
+    <string name="ready_to_log">Ready to log</string>
+    <string name="all_clear">All clear</string>
+    <string name="meds_today">Today\'s meds</string>
+    <string name="manage">Manage</string>
+    <string name="log_action">Log</string>
+    <string name="filter_empty">Log entries first to filter by substance, class, or tag.</string>
+    <string name="substance">Substance</string>
+    <string name="substance_class">Class</string>
+    <string name="tag">Tag</string>
+    <string name="clear_all">Clear all</string>
+    <string name="done">Done</string>
+    <string name="no_entries">No entries yet</string>
+    <string name="first_entry_help">Tap Log dose to get started. Connect a journal in Settings to sync across devices.</string>
+    <string name="no_timeline">Timeline is empty</string>
+    <string name="timeline_hint">Your entries will appear here in time order.</string>
+    <string name="no_groups">No groups yet</string>
+    <string name="groups_hint">Entries for the same substance will appear together here.</string>
+    <string name="no_results">No matching entries</string>
+    <string name="clear_filter_help">Clear a filter chip to see more entries.</string>
+    <string name="modeled_count">Modeled: %1$d</string>
+    <string name="open_session">Open current session</string>
+    <string name="est_amount">est. %1$s %2$s%3$s</string>
+    <string name="medications">Medications</string>
+    <string name="just_now">just now</string>
+    <string name="minutes_ago">%1$dm ago</string>
+    <string name="hours_ago">%1$dh ago</string>
+    <string name="days_ago">%1$dd ago</string>
+    <string name="session_tab">Sessions</string>
+    <string name="timeline_tab">Timeline</string>
+    <string name="grouped_tab">Grouped</string>
+    <string name="last_entry">%1$s · Last %2$s</string>
+    <string name="more_alerts">%1$s… (+%2$d)</string>
+</resources>

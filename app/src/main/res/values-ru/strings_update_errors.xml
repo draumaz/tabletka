@@ -1,0 +1,9 @@
+<resources>
+    <string name="update_rate_limit">GitHub ограничил число запросов. Попробуйте позже.</string>
+    <string name="update_unreachable">Нет связи с GitHub. Проверьте подключение и повторите попытку.</string>
+    <string name="update_read_error">Не удалось получить сведения о новой версии. Посмотрите их на GitHub.</string>
+    <string name="update_invalid">APK не прошёл проверку. Обновление не установлено.</string>
+    <string name="update_failed">Не удалось скачать обновление. Проверьте подключение и свободное место.</string>
+    <string name="update_cleared">Android удалил загруженный файл. Скачайте обновление ещё раз.</string>
+    <string name="update_cannot_install">Не удалось открыть установщик Android. APK можно скачать на GitHub.</string>
+</resources>
