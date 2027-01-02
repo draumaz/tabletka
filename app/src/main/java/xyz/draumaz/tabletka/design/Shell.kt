@@ -222,8 +222,9 @@ internal fun <T : Any> RoutedShell(
                 }
             }
 
-            // Keep the fade stationary across tab changes and predictive Back.
-            StatusBarFade()
+            // Keep both fades stationary across tab changes and predictive Back.
+            SystemBarFade(bottom = false)
+            SystemBarFade(bottom = true)
 
             // The overlay never enters AnimatedContent. Keep the bar and feedback in one pane.
             val lane = if (split != null && !split.stacked) split.first.dp else maxWidth
@@ -257,28 +258,36 @@ internal fun <T : Any> RoutedShell(
 }
 
 @Composable
-private fun StatusBarFade() {
+internal fun BoxScope.SystemBarFade(bottom: Boolean) {
     val density = LocalDensity.current
-    val barHeightPx = WindowInsets.statusBars.getTop(density)
+    val barHeightPx = if (bottom) {
+        // The keyboard owns the gesture handle while it covers the bottom of the window.
+        WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density)
+    } else {
+        WindowInsets.statusBars.getTop(density)
+    }
     if (barHeightPx == 0) return
 
     // Stay within the page gutter. Some renderers leave a seam on odd-height gradients.
-    val fadeHeight = with(density) {
-        val pixels = barHeightPx + 12.dp.roundToPx()
-        (pixels - pixels % 2).toDp()
-    }
+    val pixels = barHeightPx + with(density) { 12.dp.roundToPx() }
+    val fadeHeightPx = pixels - pixels % 2
 
     val surface = MaterialTheme.colorScheme.surface
-    val fade = remember(surface) {
+    val fade = remember(surface, bottom, fadeHeightPx) {
         Brush.verticalGradient(
             0f to surface.copy(alpha = 0.78f),
             0.40f to surface.copy(alpha = 0.74f),
             0.55f to surface.copy(alpha = 0.66f),
             0.80f to surface.copy(alpha = 0.14f),
             1f to surface.copy(alpha = 0f),
+            startY = if (bottom) fadeHeightPx.toFloat() else 0f,
+            endY = if (bottom) 0f else fadeHeightPx.toFloat(),
         )
     }
-    Spacer(Modifier.fillMaxWidth().height(fadeHeight).background(fade))
+    Spacer(
+        Modifier.align(if (bottom) Alignment.BottomCenter else Alignment.TopCenter)
+            .fillMaxWidth().height(with(density) { fadeHeightPx.toDp() }).background(fade),
+    )
 }
 
 @Composable

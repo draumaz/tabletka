@@ -261,7 +261,7 @@ fun DetailSheet(title: String, dismiss: () -> Unit, body: @Composable ColumnScop
 
 /** Shared modal window. The caller owns its scroll container and bottom content inset. */
 @Composable
-internal fun SheetFrame(dismiss: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+internal fun SheetFrame(dismiss: () -> Unit, body: @Composable () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = dismiss,
         // Reserve the cutout before Material measures the sheet and places its drag anchors.
@@ -275,6 +275,9 @@ internal fun SheetFrame(dismiss: () -> Unit, body: @Composable ColumnScope.() ->
         // The sheet owns a separate window from the edge-to-edge activity.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.isNavigationBarContrastEnforced = false }
-        body()
+        Box {
+            body()
+            SystemBarFade(bottom = true)
+        }
     }
 }
