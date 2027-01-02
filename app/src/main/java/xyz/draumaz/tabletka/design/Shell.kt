@@ -271,9 +271,9 @@ private fun StatusBarFade() {
     val surface = MaterialTheme.colorScheme.surface
     val fade = remember(surface) {
         Brush.verticalGradient(
-            0f to surface.copy(alpha = 0.70f),
-            0.40f to surface.copy(alpha = 0.62f),
-            0.55f to surface.copy(alpha = 0.52f),
+            0f to surface.copy(alpha = 0.78f),
+            0.40f to surface.copy(alpha = 0.74f),
+            0.55f to surface.copy(alpha = 0.66f),
             0.80f to surface.copy(alpha = 0.14f),
             1f to surface.copy(alpha = 0f),
         )
