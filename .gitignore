@@ -12,3 +12,11 @@ keystore.properties
 
 __pycache__/
 *.pyc
+
+# Private sync configuration and local server data
+.env
+.env.local
+tabletka-backup/
+server/data/
+server/*.db*
+server/tabletka-server

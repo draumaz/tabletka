@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Tabletka</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="journal.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7m1-13v6h-6"/></symbol>
+    <symbol id="logout" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m-1-8h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><circle cx="7" cy="12" r="5"/><path d="M12 12h10m-5 0v3m4-3v3"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12c5-10 15-10 20 0C17 22 7 22 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4zm10 16v-6h6M8 9h8m-8 4h3"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11A9 9 0 1 0 21 14Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></symbol>
+  </svg>
+  <header>
+    <div class="brand"><img src="mark.svg" width="43" height="43" alt="">Tabletka</div>
+    <nav aria-label="Tabletka">
+      <button class="round" id="language" type="button">RU</button>
+      <button class="round" id="theme" type="button" data-label="theme"><svg><use href="#moon"/></svg></button>
+      <button class="round" id="reload" type="button" data-label="refresh" hidden><svg><use href="#refresh"/></svg></button>
+      <button class="round" id="signout" type="button" data-label="signout" hidden><svg><use href="#logout"/></svg><span data-t="signout"></span></button>
+    </nav>
+  </header>
+
+  <main id="gate">
+    <section class="welcome">
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 420 360" fill="none">
+          <g stroke="currentColor" stroke-width="1.7">
+            <ellipse cx="210" cy="180" rx="201" ry="91" transform="rotate(-28 210 180)"/>
+            <ellipse cx="210" cy="180" rx="165" ry="137" transform="rotate(45 210 180)" stroke-dasharray="3 9"/>
+          </g>
+          <path fill="#80ebd3" d="M93 48Q97 87 133 92Q97 96 93 134Q88 96 51 92Q88 87 93 48"/>
+          <circle cx="339" cy="58" r="12" fill="#ffc59e"/>
+          <g transform="rotate(-43 210 180)" stroke="#281447" stroke-width="6">
+            <rect x="81" y="122" width="255" height="127" rx="63" fill="#281447"/>
+            <rect x="81" y="111" width="255" height="127" rx="63" fill="#f8f3fc"/>
+            <path d="M209 111h64a63.5 63.5 0 0 1 0 127h-64Z" fill="#ceb7ff"/>
+            <path d="M245 132h28q26 0 38 26" stroke="#f8f3fc" stroke-linecap="round" stroke-width="9"/>
+            <path d="M193 132v86" stroke-linecap="round" opacity=".16"/>
+          </g>
+          <path d="M34 280c35 40 123 31 220-17s166-118 138-163" stroke="#281447" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="103" cy="302" r="16" fill="#ffc59e" stroke="#281447" stroke-width="3"/>
+          <g transform="translate(325 251)" stroke="#281447" stroke-width="3" stroke-linejoin="round">
+            <circle r="45" fill="#80ebd3"/>
+            <path d="M-29 0h13l8-20L5 21l9-21h15" stroke-width="5" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+      <form id="login" autocomplete="off">
+        <h1 data-t="welcome">Your journal</h1>
+        <p data-t="intro">View your current session and history from your Tabletka server.</p>
+        <label for="token" data-t="token">Access token</label>
+        <div class="field">
+          <svg><use href="#key"/></svg>
+          <input id="token" type="password" required maxlength="256" autocomplete="off" spellcheck="false" autocapitalize="none" dir="ltr">
+          <button type="button" id="reveal" data-label="show"><svg><use href="#eye"/></svg></button>
+        </div>
+        <p id="insecure" data-t="insecure" hidden></p>
+        <p role="alert" id="loginError" hidden></p>
+        <button id="enter" type="submit" class="primary"><span data-t="enter">Open journal</span><svg><use href="#arrow"/></svg></button>
+        <small data-t="privacy">Read-only · Reloading signs you out.</small>
+      </form>
+    </section>
+  </main>
+
+  <main id="journal" hidden>
+    <div class="sync-line" role="status"><span class="dot"></span><span id="status"></span></div>
+    <section id="active" aria-labelledby="activeTitle"></section>
+    <div class="history-head">
+      <h2 data-t="history">Sessions</h2>
+      <label class="field"><svg><use href="#search"/></svg>
+        <input id="searchBox" type="search" data-label="search" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <section id="history" aria-label="Sessions"></section>
+    <button id="more" data-t="more" hidden></button>
+    <p id="notice" data-t="notice"></p>
+  </main>
+  <noscript>Enable JavaScript to open your journal.</noscript>
+</body>
+</html>

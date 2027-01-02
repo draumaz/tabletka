@@ -1,0 +1,18 @@
+services:
+  tabletka:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      TABLETKA_AUTH_TOKEN: ${TABLETKA_AUTH_TOKEN:?Set a random TABLETKA_AUTH_TOKEN in .env}
+      TABLETKA_VIEW_TOKEN: ${TABLETKA_VIEW_TOKEN:-}
+    ports:
+      - "${TABLETKA_BIND:-127.0.0.1}:${TABLETKA_PORT:-8090}:8080"
+    volumes:
+      - journal:/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  journal:

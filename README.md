@@ -6,7 +6,8 @@ Tabletka is a private dose journal for Android. Keep track of medications, suppl
 substances, see when you last took something and leave a note about how you felt.
 
 Your journal and the built-in reference library work offline. There’s no account to set up.
-Tabletka checks GitHub for [app updates](#app-updates) by default. Your journal stays on your device.
+Tabletka checks GitHub for [app updates](#app-updates) by default. Your journal stays local
+unless you connect [your own sync server](#use-tabletka-on-more-than-one-device) or export it.
 
 <p align="center">
   <img src="docs/images/tabletka.png" width="31%" alt="Tabletka home screen with the Log dose button">
@@ -103,6 +104,23 @@ recalculate the estimates.
 
 Anyone who can see your home screen can see these estimates. Setting a Tabletka passcode hides
 the graph and journal details on the widget, even while the app is unlocked.
+
+## Use Tabletka on more than one device
+
+Want to log a dose on your phone and see it on your tablet or laptop? [Start your own server
+with Docker Compose](docs/sync.md), then open **Settings → Journal sync** on each phone or
+tablet. Use the same server address and sync token. Entries, edits, notes and deletions
+sync both ways. You can keep logging offline.
+
+Visit the same address in a browser with the read-only token to see **Active now**, open
+a session or search your history. Only your Personal journal syncs. Other profiles,
+device preferences and reminders stay local. [Preview the dashboard](docs/images/web-dashboard.png).
+
+## Language
+
+You can choose **System**, **English** or **Русский** under **Settings → Language**.
+The language is set separately on each device. Your notes, product names and original
+reference material stay as written.
 
 ## App updates
 
