@@ -97,7 +97,7 @@
     <string name="receptor_gaba">ГАМК-A (бензодиазепины / алкоголь)</string>
     <string name="receptor_alpha2_delta">α2δ (габапентиноиды)</string>
     <string name="receptor_nmda_antagonist">NMDA (диссоциативы)</string>
-    <string name="receptor_cannabinoid_cb1">Каннабиноиды (CB1)</string>
+    <string name="receptor_cannabinoid_cb1">CB₁ (каннабиноиды)</string>
     <string name="receptor_adenosine">Аденозиновые рецепторы A2A (кофеин)</string>
     <string name="receptor_nicotinic">нАХР (никотин)</string>
 </resources>

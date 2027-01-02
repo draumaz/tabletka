@@ -4,6 +4,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
@@ -18,7 +20,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import xyz.draumaz.tabletka.R
 import xyz.draumaz.tabletka.TabletkaApplication
@@ -72,13 +73,13 @@ private fun SyncSheet(manager: SyncManager, status: SyncStatus, dismiss: () -> U
     val server = status.server
     var url by remember(server) { mutableStateOf("") }
     // Intentionally never saved in a Bundle or copied back out of the Keystore.
-    var token by remember(server) { mutableStateOf("") }
+    val token = remember(server) { TextFieldState() }
     var auto by remember { mutableStateOf(true) }
     var httpAccepted by remember(server, url) { mutableStateOf(false) }
     var confirmHttp by remember(server, url) { mutableStateOf<Boolean?>(null) }
     var disconnect by remember { mutableStateOf(false) }
-    var showTest by remember { mutableStateOf(false) }
-    var permissionDenied by remember { mutableStateOf(false) }
+    var showTest by remember(url, token.text) { mutableStateOf(false) }
+    var permissionDenied by remember(server, url) { mutableStateOf(false) }
     var linkError by remember { mutableStateOf(false) }
     val endpoint = remember(url, server) { runCatching { SyncEndpoint.parse(server ?: url) }.getOrNull() }
     var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -98,7 +99,7 @@ private fun SyncSheet(manager: SyncManager, status: SyncStatus, dismiss: () -> U
     fun connect(testOnly: Boolean) {
         // Even a connection test sends the bearer token. Confirm before the first request.
         if (endpoint?.cleartext == true && !httpAccepted) confirmHttp = testOnly
-        else request { manager.connect(url, token, auto, testOnly) }
+        else request { manager.connect(url, token.text.toString(), auto, testOnly) }
     }
     fun open(link: String) {
         linkError = runCatching { links.openUri(link) }.isFailure
@@ -111,17 +112,16 @@ private fun SyncSheet(manager: SyncManager, status: SyncStatus, dismiss: () -> U
         if (server == null) {
             Text(stringResource(R.string.sync_explain), style = body)
             OutlinedTextField(
-                url, { url = it; showTest = false }, Modifier.fillMaxWidth(), enabled = !status.busy,
+                url, { url = it }, Modifier.fillMaxWidth(), enabled = !status.busy,
                 label = { Text(stringResource(R.string.sync_address)) },
                 placeholder = { Text("https://tabletka.example.com") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 singleLine = true,
             )
-            OutlinedTextField(
-                token, { token = it; showTest = false }, Modifier.fillMaxWidth(), enabled = !status.busy,
+            OutlinedSecureTextField(
+                token, Modifier.fillMaxWidth(), enabled = !status.busy,
                 label = { Text(stringResource(R.string.sync_secret)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                visualTransformation = PasswordVisualTransformation(), singleLine = true,
+                textObfuscationMode = TextObfuscationMode.Hidden,
             )
             if (url.trim().startsWith("http://", true)) {
                 Text(stringResource(R.string.sync_warning), color = MaterialTheme.colorScheme.error, style = body)
@@ -162,7 +162,7 @@ private fun SyncSheet(manager: SyncManager, status: SyncStatus, dismiss: () -> U
             SpringOutlinedButton({ grant.launch(LOCAL_NETWORK) }, button) { Text(stringResource(R.string.sync_grant)) }
         }
         if (server == null) {
-            val ready = !status.busy && url.isNotBlank() && token.isNotBlank()
+            val ready = !status.busy && url.isNotBlank() && token.text.isNotBlank()
             SpringButton({ connect(testOnly = false) }, button, ready) {
                 Text(stringResource(R.string.sync_connect))
             }

@@ -97,7 +97,7 @@
     <string name="receptor_gaba">GABA-A (Benzos / Alcohol)</string>
     <string name="receptor_alpha2_delta">α2δ (Gabapentinoids)</string>
     <string name="receptor_nmda_antagonist">NMDA (Dissociatives)</string>
-    <string name="receptor_cannabinoid_cb1">Cannabinoids (CB1)</string>
+    <string name="receptor_cannabinoid_cb1">CB₁ (Cannabinoids)</string>
     <string name="receptor_adenosine">Adenosine A2A (Caffeine)</string>
     <string name="receptor_nicotinic">nAChR (Nicotine)</string>
 </resources>

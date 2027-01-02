@@ -6,6 +6,7 @@ import org.junit.Test
 import xyz.draumaz.tabletka.data.json.JsonCodec
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 class SyncClientTest {
     private val secret = "t".repeat(40)
@@ -49,6 +50,7 @@ class SyncClientTest {
 
     @Test fun noRedirectsAndConflictsAreRetriedOnlyForUploads() = withServer { client, server ->
         val redirected = AtomicInteger()
+        val uploaded = AtomicReference<String>()
         server.createContext("/proxy/v1/ping") {
             it.responseHeaders.add("Location", "/redirected")
             it.sendResponseHeaders(302, -1)
@@ -60,13 +62,14 @@ class SyncClientTest {
             it.close()
         }
         server.createContext("/proxy/v1/sync") {
-            it.requestBody.use { bytes -> bytes.readBytes() }
+            if (it.requestMethod == "POST") uploaded.set(it.requestBody.bufferedReader().use { body -> body.readText() })
             it.sendResponseHeaders(409, -1)
             it.close()
         }
         issue(SyncIssue.SERVER) { client.ping() }
         assertEquals(0, redirected.get())
         issue(SyncIssue.BUSY) { client.push(JsonCodec.objOf()) }
+        assertEquals("{}", uploaded.get())
         issue(SyncIssue.SERVER_CHANGED) { client.pull(journal, 9) }
     }
 
